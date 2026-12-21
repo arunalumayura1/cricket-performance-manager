@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#071426">
+
+  <title>Teams | Cricket Performance Manager</title>
+
+  <link rel="stylesheet" href="assets/css/styles.css">
+
+  <style>
+    .teams-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+      margin-top: 25px;
+    }
+
+    .team-card {
+      background: #0b192a;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+    }
+
+    .team-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .team-header h2 {
+      margin: 0;
+    }
+
+    .team-count {
+      color: #72e0bb;
+      font-size: 12px;
+    }
+
+    .assign-controls {
+      display: flex;
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    .assign-controls select {
+      flex: 1;
+      min-width: 0;
+      padding: 11px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #071426;
+      color: white;
+    }
+
+    .primary-btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 15px;
+      background: #347fff;
+      color: white;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .team-player {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .team-player strong {
+      font-size: 13px;
+    }
+
+    .team-player small {
+      display: block;
+      color: var(--muted);
+      margin-top: 5px;
+    }
+
+    .remove-btn {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: #ff8585;
+      border-radius: 7px;
+      padding: 7px 10px;
+      cursor: pointer;
+    }
+
+    .empty-team {
+      color: var(--muted);
+      text-align: center;
+      padding: 25px 5px;
+      font-size: 13px;
+    }
+
+    @media(max-width: 750px) {
+      .teams-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .assign-controls {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-shell">
+
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark">C</span>
+        <div>
+          <strong>CRICKET</strong>
+          <small>PERFORMANCE MANAGER</small>
+        </div>
+      </div>
+
+      <div class="nav-label">WORKSPACE</div>
+
+      <a class="nav-link" href="index.html">◫ <span>Overview</span></a>
+      <a class="nav-link" href="players.html">♙ <span>Players</span></a>
+      <a class="nav-link active" href="teams.html">⚑ <span>Teams</span></a>
+      <a class="nav-link" href="index.html#matches">◷ <span>Matches</span></a>
+      <a class="nav-link" href="index.html#analytics">▥ <span>Analytics</span></a>
+
+      <div class="sidebar-bottom">
+        <span class="status-dot"></span> System workspace
+      </div>
+    </aside>
+
+    <main class="main-content">
+
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">CRICKET OPERATIONS</span>
+          <h1>Team management</h1>
+        </div>
+
+        <div class="admin-chip">
+          <span class="avatar">A</span>
+          <span>Admin</span>
+        </div>
+      </header>
+
+      <section>
+        <span class="eyebrow">TEAM DATABASE</span>
+        <h2>Manage your teams</h2>
+        <p class="muted">
+          Assign players and manage your cricket squads.
+        </p>
+      </section>
+
+      <div id="teamsGrid" class="teams-grid">
+        <p class="muted">Loading teams...</p>
+      </div>
+
+      <p id="teamStatus" class="status-message"></p>
+
+    </main>
+  </div>
+
+  <script src="assets/js/teams.js"></script>
+</body>
+</html>
