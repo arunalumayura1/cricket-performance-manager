@@ -254,7 +254,12 @@ router.delete('/:id/permanent', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Permanent player delete error:', error.message);
+    console.error('Permanent player delete error:', {
+  message: error.message,
+  code: error.code,
+  detail: error.detail,
+  constraint: error.constraint
+});
 
     if (error.code === '23503') {
       return res.status(409).json({
