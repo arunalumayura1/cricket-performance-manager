@@ -58,7 +58,39 @@
       <header class="topbar"><div><span class="eyebrow">CRICKET OPERATIONS</span><h1>Performance overview</h1></div><div class="admin-chip"><span class="avatar">A</span><span>Admin</span></div></header>
       <section class="welcome-card"><div><span class="eyebrow light">YOUR CRICKET DATA HUB</span><h2>Every performance.<br><em>One place.</em></h2><p>Manage players, record match performances and build balanced teams with data-driven insights.</p><span class="coming-tag">FOUNDATION BUILD · PHASE 01</span></div><div class="ball-art" aria-hidden="true"><div class="ball">✦</div></div></section>
       <section class="section-heading"><div><span class="eyebrow">WORKSPACE SNAPSHOT</span><h2>At a glance</h2></div><span class="muted">Live data will appear here after database setup</span></section>
-      <section class="stats-grid"><article class="stat-card"><span class="stat-icon blue">♙</span><span class="stat-name">Total players</span><strong>—</strong><small>Player profiles</small></article><article class="stat-card"><span class="stat-icon violet">⚑</span><span class="stat-name">Active teams</span><strong>—</strong><small>Team management</small></article><article class="stat-card"><span class="stat-icon orange">◷</span><span class="stat-name">Matches recorded</span><strong>—</strong><small>Match history</small></article><article class="stat-card"><span class="stat-icon green">▥</span><span class="stat-name">Performances</span><strong>—</strong><small>Player statistics</small></article></section>
+    
+<section class="stats-grid">
+
+  <article class="stat-card">
+    <span class="stat-icon blue">♙</span>
+    <span class="stat-name">Total players</span>
+    <strong id="totalPlayers">...</strong>
+    <small>Player profiles</small>
+  </article>
+
+  <article class="stat-card">
+    <span class="stat-icon violet">⚑</span>
+    <span class="stat-name">Active teams</span>
+    <strong id="activeTeams">...</strong>
+    <small>Team management</small>
+  </article>
+
+  <article class="stat-card">
+    <span class="stat-icon orange">◷</span>
+    <span class="stat-name">Matches recorded</span>
+    <strong id="totalMatches">...</strong>
+    <small>Match history</small>
+  </article>
+
+  <article class="stat-card">
+    <span class="stat-icon green">▥</span>
+    <span class="stat-name">Performances</span>
+    <strong id="totalPerformances">...</strong>
+    <small>Player statistics</small>
+  </article>
+
+</section>
+
       <section class="setup-panel"><div class="setup-icon">✓</div><div><h3>Project foundation created</h3><p>Next: connect the API to your Neon PostgreSQL database, then build the player management module.</p></div><span class="pill">IN PROGRESS</span></section>
       <footer>CRICKET PERFORMANCE MANAGER <span>·</span> Built for structured cricket data</footer>
     </main>
