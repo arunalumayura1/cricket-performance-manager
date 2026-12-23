@@ -12,6 +12,7 @@ import performanceRoutes from './routes/performances.js';
 import healthRoutes from './routes/health.js';
 import playerRoutes from './routes/players.js';
 import analyticsRoutes from './routes/analytics.js';
+import overviewRoutes from './routes/overview.js';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
