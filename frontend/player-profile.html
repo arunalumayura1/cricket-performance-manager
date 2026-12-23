@@ -192,7 +192,35 @@
     <a class="back-link" href="players.html">← Back to Players</a>
 
     <section class="profile-header">
-      <img id="playerPhoto" class="profile-photo" alt="Player profile picture">
+      <div class="photo-upload-wrapper">
+  <img
+    id="playerPhoto"
+    class="profile-photo"
+    alt="Player profile picture"
+    title="Click to change photo"
+  >
+
+  <input
+    type="file"
+    id="photoInput"
+    accept="image/jpeg,image/png,image/webp"
+    hidden
+  >
+
+  <button type="button" id="changePhotoBtn" class="primary-btn">
+    Change Photo
+  </button>
+
+  <button type="button" id="savePhotoBtn" class="primary-btn" hidden>
+    Save Photo
+  </button>
+
+  <button type="button" id="cancelPhotoBtn" class="secondary-btn" hidden>
+    Cancel
+  </button>
+
+  <p id="photoStatus" class="muted"></p>
+</div>
       <div class="profile-info">
         <span class="eyebrow">PLAYER PROFILE</span>
         <h2 id="playerName">Loading player...</h2>
