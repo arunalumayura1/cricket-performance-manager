@@ -3,9 +3,14 @@ const API_BASE = window.APP_CONFIG.API_BASE_URL;
 
 const teamsGrid = document.getElementById('teamsGrid');
 const teamStatus = document.getElementById('teamStatus');
+const generateTeamsBtn = document.getElementById('generateTeamsBtn');
+const generatedTeams = document.getElementById('generatedTeams');
+const generatorStatus = document.getElementById('generatorStatus');
 
 let teams = [];
 let players = [];
+let performancePlayers = [];
+let generatedResult = null;
 
 function escapeHTML(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -40,6 +45,7 @@ async function loadTeams() {
 
   } catch (error) {
     console.error('Load teams error:', error);
+
     teamsGrid.innerHTML = `
       <p class="empty-team">
         Could not load teams. Check the API server.
@@ -71,7 +77,6 @@ function renderTeams() {
           <span class="eyebrow">CRICKET SQUAD</span>
           <h2>${escapeHTML(team.name)}</h2>
         </div>
-
         <span class="team-count">
           ${teamPlayers.length} Players
         </span>
@@ -148,9 +153,7 @@ async function assignPlayer(teamId, playerId) {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          player_id: playerId
-        })
+        body: JSON.stringify({ player_id: playerId })
       }
     );
 
@@ -169,16 +172,12 @@ async function assignPlayer(teamId, playerId) {
 }
 
 async function removePlayer(teamId, playerId) {
-  if (!confirm('Remove this player from the team?')) {
-    return;
-  }
+  if (!confirm('Remove this player from the team?')) return;
 
   try {
     const response = await fetch(
       `${API_BASE}/teams/${teamId}/players/${playerId}`,
-      {
-        method: 'DELETE'
-      }
+      { method: 'DELETE' }
     );
 
     const data = await response.json();
@@ -199,5 +198,261 @@ function showStatus(message, isError = false) {
   teamStatus.textContent = message;
   teamStatus.style.color = isError ? '#ff8585' : '#72e0bb';
 }
+
+// ------------------------------------
+// SMART TEAM GENERATOR
+// ------------------------------------
+
+async function loadPerformancePlayers() {
+  const response = await fetch(
+    `${API_BASE}/teams/smart-generator/players`
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.success) {
+    throw new Error(data.error || 'Could not load player performances');
+  }
+
+  performancePlayers = data.players || [];
+}
+
+function number(value) {
+  const result = Number(value);
+  return Number.isFinite(result) ? result : 0;
+}
+
+function calculatePlayerStrength(player, maxValues) {
+  const matches = number(player.matches_played);
+
+  const runs = number(player.total_runs);
+  const wickets = number(player.total_wickets);
+  const catches = number(player.total_catches);
+  const runOuts = number(player.total_run_outs);
+  const stumpings = number(player.total_stumpings);
+
+  const strikeRate = number(player.strike_rate);
+  const economy = number(player.bowling_economy);
+
+  const battingScore =
+    (runs / maxValues.runs) * 65 +
+    (Math.min(strikeRate, 200) / 200) * 35;
+
+  const bowlingScore =
+    (wickets / maxValues.wickets) * 75 +
+    (economy > 0
+      ? Math.max(0, (15 - Math.min(economy, 15)) / 15) * 25
+      : 0);
+
+  const fieldingScore =
+    ((catches + runOuts + stumpings) /
+      maxValues.fielding) * 100;
+
+  let score = 0;
+  const role = String(player.primary_role || '').toUpperCase();
+
+  if (role === 'BATTER') {
+    score = battingScore;
+  } else if (role === 'BOWLER') {
+    score = bowlingScore;
+  } else if (role === 'ALL_ROUNDER') {
+    score = (battingScore * 0.5) + (bowlingScore * 0.5);
+  } else if (role === 'WICKET_KEEPER') {
+    score = (battingScore * 0.65) + (fieldingScore * 0.35);
+  } else {
+    score = (battingScore + bowlingScore + fieldingScore) / 3;
+  }
+
+  // Reduce confidence for players with very little match data.
+  const experienceFactor = matches === 0
+    ? 0.35
+    : Math.min(1, 0.5 + matches * 0.1);
+
+  return Math.round(
+    Math.max(10, Math.min(100, score * experienceFactor))
+  );
+}
+
+function preparePlayerRatings(list) {
+  const maxValues = {
+    runs: Math.max(1, ...list.map(p => number(p.total_runs))),
+    wickets: Math.max(1, ...list.map(p => number(p.total_wickets))),
+    fielding: Math.max(
+      1,
+      ...list.map(p =>
+        number(p.total_catches) +
+        number(p.total_run_outs) +
+        number(p.total_stumpings)
+      )
+    )
+  };
+
+  return list.map(player => ({
+    ...player,
+    strength: calculatePlayerStrength(player, maxValues)
+  }));
+}
+
+function generateBalancedTeams() {
+  if (teams.length < 2) {
+    throw new Error('You need at least two teams in the database.');
+  }
+
+  if (performancePlayers.length < 2) {
+    throw new Error('At least two active players are required.');
+  }
+
+  const ratedPlayers = preparePlayerRatings(performancePlayers);
+
+  // Shuffle equal-strength players to allow different combinations.
+  ratedPlayers.sort((a, b) => {
+    const difference = b.strength - a.strength;
+    return difference || Math.random() - 0.5;
+  });
+
+  const teamA = {
+    info: teams[0],
+    players: [],
+    strength: 0
+  };
+
+  const teamB = {
+    info: teams[1],
+    players: [],
+    strength: 0
+  };
+
+  const roleCount = () => ({
+    BATTER: 0,
+    BOWLER: 0,
+    ALL_ROUNDER: 0,
+    WICKET_KEEPER: 0
+  });
+
+  teamA.roles = roleCount();
+  teamB.roles = roleCount();
+
+  ratedPlayers.forEach(player => {
+    const role = String(player.primary_role || '').toUpperCase();
+
+    // Prefer the team with lower total strength.
+    let selectedTeam;
+
+    if (teamA.strength < teamB.strength) {
+      selectedTeam = teamA;
+    } else if (teamB.strength < teamA.strength) {
+      selectedTeam = teamB;
+    } else {
+      selectedTeam = teamA.players.length <= teamB.players.length
+        ? teamA
+        : teamB;
+    }
+
+    selectedTeam.players.push(player);
+    selectedTeam.strength += player.strength;
+
+    if (selectedTeam.roles[role] !== undefined) {
+      selectedTeam.roles[role]++;
+    }
+  });
+
+  return { teamA, teamB };
+}
+
+function renderGeneratedTeams(result) {
+  const { teamA, teamB } = result;
+
+  const difference = Math.abs(teamA.strength - teamB.strength);
+  const totalA = teamA.players.length;
+  const totalB = teamB.players.length;
+
+  function renderCard(team) {
+    const average = team.players.length
+      ? Math.round(team.strength / team.players.length)
+      : 0;
+
+    return `
+      <div class="generated-team-card">
+        <div class="team-header">
+          <div>
+            <span class="eyebrow">GENERATED SQUAD</span>
+            <h3>${escapeHTML(team.info.name)}</h3>
+          </div>
+          <span class="generated-team-score">
+            Strength ${average}/100
+          </span>
+        </div>
+
+        <p class="muted">
+          ${team.players.length} players
+        </p>
+
+        ${team.players.map(player => `
+          <div class="generated-player">
+            <div>
+              <strong>${escapeHTML(player.full_name)}</strong>
+              <small>
+                ${escapeHTML(player.primary_role || 'Player')}
+                · ${number(player.matches_played)} matches
+              </small>
+            </div>
+            <span class="player-rating">
+              ${player.strength}/100
+            </span>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  generatedTeams.innerHTML = `
+    ${renderCard(teamA)}
+    ${renderCard(teamB)}
+
+    <div class="balance-summary" style="grid-column:1/-1">
+      <strong>Team Balance Analysis</strong>
+      <p>
+        ${escapeHTML(teamA.info.name)}: ${totalA} players ·
+        ${escapeHTML(teamB.info.name)}: ${totalB} players
+      </p>
+      <p>
+        Total strength difference: ${difference} points
+      </p>
+      <p>
+        This is a performance-based suggestion, not a guaranteed
+        prediction of match results.
+      </p>
+    </div>
+  `;
+}
+
+async function handleGenerateTeams() {
+  generateTeamsBtn.disabled = true;
+  generateTeamsBtn.textContent = 'Analyzing performances...';
+
+  generatorStatus.textContent = 'Loading player performance data...';
+  generatedTeams.innerHTML = '';
+
+  try {
+    await loadPerformancePlayers();
+
+    generatedResult = generateBalancedTeams();
+
+    renderGeneratedTeams(generatedResult);
+
+    generatorStatus.textContent =
+      `Successfully analyzed ${performancePlayers.length} active players.`;
+
+  } catch (error) {
+    console.error('Smart generator error:', error);
+    generatorStatus.textContent = error.message;
+    generatedTeams.innerHTML = '';
+  } finally {
+    generateTeamsBtn.disabled = false;
+    generateTeamsBtn.textContent = '✦ Generate Balanced Teams';
+  }
+}
+
+generateTeamsBtn.addEventListener('click', handleGenerateTeams);
 
 loadTeams();
