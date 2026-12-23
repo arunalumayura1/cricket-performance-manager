@@ -254,9 +254,14 @@ router.get('/match/:matchId', async (req, res) => {
   } catch (error) {
     console.error('Get match performances error:', error);
 
-    return res.status(500).json({
-      error: 'Failed to retrieve match performances'
-    });
+   return res.status(500).json({
+  error: 'Failed to save performance',
+  detail: error.message,
+  code: error.code,
+  constraint: error.constraint,
+  table: error.table,
+  column: error.column
+});
   }
 });
 
