@@ -38,6 +38,7 @@ app.use('/api/players', playerRoutes);
 app.use('/api/teams', teamRoutes);
 app.use('/api/performances', performanceRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/overview', overviewRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
