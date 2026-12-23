@@ -112,6 +112,132 @@
         flex-direction: column;
       }
     }
+    
+.smart-generator {
+  margin-top: 30px;
+  padding: 25px;
+  background: linear-gradient(135deg, #102440, #0b192a);
+  border: 1px solid rgba(75, 140, 255, .3);
+  border-radius: 18px;
+}
+
+.generator-heading,
+.generator-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.generator-heading h2 {
+  margin: 8px 0;
+}
+
+.ai-badge {
+  padding: 8px 13px;
+  border-radius: 20px;
+  background: rgba(52, 127, 255, .15);
+  color: #72aaff;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.generator-controls {
+  margin-top: 24px;
+  padding: 17px;
+  background: rgba(5, 17, 32, .65);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.generator-controls strong,
+.generator-controls small {
+  display: block;
+}
+
+.generator-controls small {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.generated-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.generated-team-card {
+  padding: 20px;
+  background: #071426;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+}
+
+.generated-team-card h3 {
+  margin: 0;
+}
+
+.generated-team-score {
+  color: #72e0bb;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.generated-player {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.generated-player strong {
+  font-size: 12px;
+}
+
+.generated-player small {
+  display: block;
+  color: var(--muted);
+  margin-top: 4px;
+  font-size: 10px;
+}
+
+.player-rating {
+  color: #72aaff;
+  font-weight: 800;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.balance-summary {
+  margin-top: 18px;
+  padding: 15px;
+  border-radius: 10px;
+  background: rgba(52, 127, 255, .09);
+  color: #b9d5ff;
+  font-size: 12px;
+}
+
+@media(max-width: 750px) {
+  .generator-heading,
+  .generator-controls {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .generated-teams {
+    grid-template-columns: 1fr;
+  }
+
+  .generator-controls button {
+    width: 100%;
+  }
+}
+
   </style>
 </head>
 
