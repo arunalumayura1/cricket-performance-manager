@@ -11,7 +11,7 @@ const allowedRoles = [
   'WICKET_KEEPER'
 ];
 
-// GET /api/players - Get all players and search
+// GET /api/players
 router.get('/', async (req, res) => {
   try {
     const search = String(req.query.search || '').trim();
@@ -35,7 +35,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/players - Add a player
+// POST /api/players
 router.post('/', async (req, res) => {
   try {
     const {
@@ -95,7 +95,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// GET /api/players/:id - Get one player
+// GET /api/players/:id
 router.get('/:id', async (req, res) => {
   try {
     const result = await pool.query(
@@ -114,7 +114,59 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// PATCH /api/players/:id - Update a player
+// PATCH /api/players/:id/photo
+// Save player profile photo as a Base64 data URL.
+router.patch('/:id/photo', async (req, res) => {
+  try {
+    const { imageData } = req.body;
+
+    if (typeof imageData !== 'string') {
+      return res.status(400).json({ error: 'Photo image data is required' });
+    }
+
+    const validImage = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i;
+
+    if (!validImage.test(imageData)) {
+      return res.status(400).json({
+        error: 'Only JPG, PNG and WEBP images are allowed'
+      });
+    }
+
+    // Maximum decoded image size: 1 MB.
+    const base64Content = imageData.split(',')[1];
+    const estimatedSize = Math.floor(base64Content.length * 3 / 4);
+
+    if (estimatedSize > 1024 * 1024) {
+      return res.status(413).json({
+        error: 'Photo must be smaller than 1 MB'
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE players
+       SET profile_image_url = $1,
+           updated_at = NOW()
+       WHERE id = $2
+       RETURNING id, full_name, profile_image_url`,
+      [imageData, req.params.id]
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({ error: 'Player not found' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Player photo updated successfully',
+      player: result.rows[0]
+    });
+  } catch (error) {
+    console.error('Update player photo error:', error.message);
+    res.status(500).json({ error: 'Failed to update player photo' });
+  }
+});
+
+// PATCH /api/players/:id
 router.patch('/:id', async (req, res) => {
   try {
     const {
@@ -180,7 +232,7 @@ router.patch('/:id', async (req, res) => {
   }
 });
 
-// DELETE /api/players/:id - Deactivate a player safely
+// DELETE /api/players/:id
 router.delete('/:id', async (req, res) => {
   try {
     const result = await pool.query(
