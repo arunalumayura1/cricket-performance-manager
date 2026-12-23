@@ -1,5 +1,4 @@
 
-
 import { Router } from 'express';
 import { pool } from '../config/db.js';
 
@@ -17,6 +16,7 @@ const performanceFields = [
   'stumpings'
 ];
 
+// Validate performance data
 function validatePerformance(data) {
   for (const field of performanceFields) {
     if (data[field] !== undefined) {
@@ -83,21 +83,19 @@ router.post('/', async (req, res) => {
   const validationError = validatePerformance(data);
 
   if (validationError) {
-    return res.status(400).json({ error: validationError });
+    return res.status(400).json({
+      error: validationError
+    });
   }
 
-  if (team_id !== undefined && team_id !== null && team_id !== '') {
-    // Team is checked against the selected match below.
-  }
-let client;
-
-try {
-  client = await pool.connect();
-  await client.query('BEGIN');
+  let client;
 
   try {
+    client = await pool.connect();
+
     await client.query('BEGIN');
 
+    // Check match
     const matchResult = await client.query(
       'SELECT id FROM matches WHERE id = $1',
       [match_id]
@@ -105,9 +103,13 @@ try {
 
     if (!matchResult.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Match not found' });
+
+      return res.status(404).json({
+        error: 'Match not found'
+      });
     }
 
+    // Check player
     const playerResult = await client.query(
       'SELECT id FROM players WHERE id = $1',
       [player_id]
@@ -115,9 +117,13 @@ try {
 
     if (!playerResult.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ error: 'Player not found' });
+
+      return res.status(404).json({
+        error: 'Player not found'
+      });
     }
 
+    // Check team belongs to match
     if (team_id) {
       const teamResult = await client.query(
         `SELECT id
@@ -128,12 +134,14 @@ try {
 
       if (!teamResult.rowCount) {
         await client.query('ROLLBACK');
+
         return res.status(400).json({
           error: 'Selected team does not belong to this match'
         });
       }
     }
 
+    // Insert performance
     const result = await client.query(
       `INSERT INTO manual_performances (
         match_id,
@@ -153,7 +161,9 @@ try {
         entered_by
       )
       VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15
+        $1, $2, $3, $4, $5,
+        $6, $7, $8, $9, $10,
+        $11, $12, $13, $14, $15
       )
       RETURNING *`,
       [
@@ -177,11 +187,12 @@ try {
 
     await client.query('COMMIT');
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Performance saved successfully',
       performance: result.rows[0]
     });
+
   } catch (error) {
     console.error('Create performance error:', error);
 
@@ -205,7 +216,7 @@ try {
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Failed to save performance'
     });
 
@@ -234,15 +245,16 @@ router.get('/match/:matchId', async (req, res) => {
       [req.params.matchId]
     );
 
-    res.json({
+    return res.json({
       success: true,
       count: result.rowCount,
       performances: result.rows
     });
 
   } catch (error) {
-    console.error('Get match performances error:', error.message);
-    res.status(500).json({
+    console.error('Get match performances error:', error);
+
+    return res.status(500).json({
       error: 'Failed to retrieve match performances'
     });
   }
@@ -268,15 +280,16 @@ router.get('/player/:playerId', async (req, res) => {
       [req.params.playerId]
     );
 
-    res.json({
+    return res.json({
       success: true,
       count: result.rowCount,
       performances: result.rows
     });
 
   } catch (error) {
-    console.error('Get player performances error:', error.message);
-    res.status(500).json({
+    console.error('Get player performances error:', error);
+
+    return res.status(500).json({
       error: 'Failed to retrieve player performances'
     });
   }
@@ -311,14 +324,15 @@ router.get('/player/:playerId/stats', async (req, res) => {
       [req.params.playerId]
     );
 
-    res.json({
+    return res.json({
       success: true,
       stats: result.rows[0]
     });
 
   } catch (error) {
-    console.error('Get career stats error:', error.message);
-    res.status(500).json({
+    console.error('Get career stats error:', error);
+
+    return res.status(500).json({
       error: 'Failed to calculate career statistics'
     });
   }
@@ -343,6 +357,7 @@ router.patch('/:id', async (req, res) => {
   ];
 
   const updates = {};
+
   for (const field of allowedFields) {
     if (req.body[field] !== undefined) {
       updates[field] = req.body[field];
@@ -358,7 +373,9 @@ router.patch('/:id', async (req, res) => {
   const validationError = validatePerformance(updates);
 
   if (validationError) {
-    return res.status(400).json({ error: validationError });
+    return res.status(400).json({
+      error: validationError
+    });
   }
 
   try {
@@ -385,15 +402,16 @@ router.patch('/:id', async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Performance updated successfully',
       performance: result.rows[0]
     });
 
   } catch (error) {
-    console.error('Update performance error:', error.message);
-    res.status(500).json({
+    console.error('Update performance error:', error);
+
+    return res.status(500).json({
       error: 'Failed to update performance'
     });
   }
@@ -416,14 +434,15 @@ router.delete('/:id', async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Performance deleted successfully'
     });
 
   } catch (error) {
-    console.error('Delete performance error:', error.message);
-    res.status(500).json({
+    console.error('Delete performance error:', error);
+
+    return res.status(500).json({
       error: 'Failed to delete performance'
     });
   }
