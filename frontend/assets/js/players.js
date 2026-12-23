@@ -75,33 +75,48 @@ function renderPlayers(players) {
 
   tableBody.innerHTML = players.map(player => `
     <tr>
- <td>
-  <a href="player-profile.html?id=${encodeURIComponent(player.id)}"
-     style="color:#72aaff;text-decoration:none;font-weight:700;">
-    ${escapeHTML(player.full_name)}
-  </a>
-</td>
+      <td>
+        <a href="player-profile.html?id=${encodeURIComponent(player.id)}"
+           style="color:#72aaff;text-decoration:none;font-weight:700;">
+          ${escapeHTML(player.full_name)}
+        </a>
+      </td>
+
       <td>${escapeHTML(player.player_code || '—')}</td>
       <td>${escapeHTML(formatRole(player.primary_role))}</td>
       <td>${escapeHTML(player.batting_style || '—')}</td>
+
       <td>
         <span style="color:${player.is_active ? '#72e0bb' : '#ff8585'}">
           ${player.is_active ? 'Active' : 'Inactive'}
         </span>
       </td>
-      <td>
+
+      <td style="white-space:nowrap;">
+        <button
+          type="button"
+          class="secondary-btn"
+          data-delete="${escapeHTML(player.id)}"
+          style="border-color:#713b48;color:#ff8585;margin-right:6px;">
+          Delete
+        </button>
+
         ${
           player.is_active
-            ? `<button class="secondary-btn" data-deactivate="${escapeHTML(player.id)}">
+            ? `<button
+                 type="button"
+                 class="secondary-btn"
+                 data-deactivate="${escapeHTML(player.id)}">
                  Deactivate
                </button>`
-            : '—'
+            : ''
         }
       </td>
     </tr>
   `).join('');
 }
 
+// Open Add Player modal
 openModalBtn.addEventListener('click', () => {
   playerForm.reset();
   playerModal.classList.add('open');
@@ -117,6 +132,7 @@ playerModal.addEventListener('click', event => {
   }
 });
 
+// Create player
 playerForm.addEventListener('submit', async event => {
   event.preventDefault();
 
@@ -159,46 +175,95 @@ playerForm.addEventListener('submit', async event => {
 
   } catch (error) {
     showStatus(error.message, true);
+
   } finally {
     submitButton.disabled = false;
     submitButton.textContent = 'Save Player';
   }
 });
 
+// Search players
 playerSearch.addEventListener('input', () => {
   loadPlayers(playerSearch.value.trim());
 });
 
+// Delete and Deactivate actions
 tableBody.addEventListener('click', async event => {
-  const button = event.target.closest('[data-deactivate]');
+  const deleteButton = event.target.closest('[data-delete]');
+  const deactivateButton = event.target.closest('[data-deactivate]');
 
-  if (!button) return;
+  // Permanent Delete
+  if (deleteButton) {
+    const playerId = deleteButton.dataset.delete;
 
-  const playerId = button.dataset.deactivate;
+    const confirmed = confirm(
+      'Permanently delete this player?\n\nThis action cannot be undone.'
+    );
 
-  if (!confirm('Are you sure you want to deactivate this player?')) {
+    if (!confirmed) return;
+
+    deleteButton.disabled = true;
+    deleteButton.textContent = 'Deleting...';
+
+    try {
+      const response = await fetch(
+        `${API_URL}/${encodeURIComponent(playerId)}/permanent`,
+        {
+          method: 'DELETE'
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to delete player');
+      }
+
+      showStatus('Player permanently deleted!');
+      await loadPlayers(playerSearch.value.trim());
+
+    } catch (error) {
+      showStatus(error.message, true);
+      deleteButton.disabled = false;
+      deleteButton.textContent = 'Delete';
+    }
+
     return;
   }
 
-  button.disabled = true;
+  // Deactivate
+  if (deactivateButton) {
+    const playerId = deactivateButton.dataset.deactivate;
 
-  try {
-    const response = await fetch(`${API_URL}/${playerId}`, {
-      method: 'DELETE'
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || 'Failed to deactivate player');
+    if (!confirm('Are you sure you want to deactivate this player?')) {
+      return;
     }
 
-    showStatus('Player deactivated successfully!');
-    await loadPlayers(playerSearch.value.trim());
+    deactivateButton.disabled = true;
+    deactivateButton.textContent = 'Deactivating...';
 
-  } catch (error) {
-    showStatus(error.message, true);
-    button.disabled = false;
+    try {
+      const response = await fetch(
+        `${API_URL}/${encodeURIComponent(playerId)}`,
+        {
+          method: 'DELETE'
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to deactivate player');
+      }
+
+      showStatus('Player deactivated successfully!');
+      await loadPlayers(playerSearch.value.trim());
+
+    } catch (error) {
+      showStatus(error.message, true);
+      deactivateButton.disabled = false;
+      deactivateButton.textContent = 'Deactivate';
+    }
   }
 });
 
