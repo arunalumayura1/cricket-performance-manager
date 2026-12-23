@@ -231,6 +231,42 @@ router.patch('/:id', async (req, res) => {
     res.status(500).json({ error: 'Failed to update player' });
   }
 });
+// DELETE /api/players/:id/permanent
+router.delete('/:id/permanent', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `DELETE FROM players
+       WHERE id = $1
+       RETURNING id, full_name`,
+      [req.params.id]
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: 'Player not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Player permanently deleted',
+      player: result.rows[0]
+    });
+
+  } catch (error) {
+    console.error('Permanent player delete error:', error.message);
+
+    if (error.code === '23503') {
+      return res.status(409).json({
+        error: 'Cannot delete this player because existing performance or team records are linked to this player.'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to permanently delete player'
+    });
+  }
+});
 
 // DELETE /api/players/:id
 router.delete('/:id', async (req, res) => {
