@@ -1,0 +1,172 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics | Cricket Performance Manager</title>
+
+    <link rel="stylesheet" href="assets/css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <div class="app-container">
+
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🏏 Cricket PM</h2>
+            </div>
+
+            <nav class="sidebar-nav">
+                <a href="index.html"><i class="fas fa-home"></i> Overview</a>
+                <a href="players.html"><i class="fas fa-users"></i> Players</a>
+                <a href="matches.html"><i class="fas fa-baseball-bat-ball"></i> Matches</a>
+                <a href="teams.html"><i class="fas fa-shield-alt"></i> Teams</a>
+                <a href="performances.html"><i class="fas fa-chart-line"></i> Performances</a>
+                <a href="analytics.html" class="active">
+                    <i class="fas fa-chart-pie"></i> Analytics
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+
+            <header class="page-header">
+                <div>
+                    <h1>Analytics Dashboard</h1>
+                    <p>Cricket performance insights and statistics</p>
+                </div>
+
+                <button id="refreshAnalytics" class="btn btn-primary">
+                    <i class="fas fa-sync-alt"></i> Refresh Data
+                </button>
+            </header>
+
+            <section class="analytics-stats">
+
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-users"></i></div>
+                    <div>
+                        <p>Total Players</p>
+                        <h2 id="totalPlayers">0</h2>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-trophy"></i></div>
+                    <div>
+                        <p>Total Matches</p>
+                        <h2 id="totalMatches">0</h2>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-bullseye"></i></div>
+                    <div>
+                        <p>Total Runs</p>
+                        <h2 id="totalRuns">0</h2>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon"><i class="fas fa-bowling-ball"></i></div>
+                    <div>
+                        <p>Total Wickets</p>
+                        <h2 id="totalWickets">0</h2>
+                    </div>
+                </div>
+
+            </section>
+
+            <section class="analytics-grid">
+
+                <div class="analytics-card">
+                    <h3>Runs & Wickets Overview</h3>
+                    <canvas id="performanceChart"></canvas>
+                </div>
+
+                <div class="analytics-card">
+                    <h3>Boundary Statistics</h3>
+                    <canvas id="boundaryChart"></canvas>
+                </div>
+
+            </section>
+
+            <section class="analytics-tables">
+
+                <div class="analytics-card">
+                    <h3><i class="fas fa-medal"></i> Top Run Scorers</h3>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Player</th>
+                                    <th>Runs</th>
+                                    <th>Matches</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topRunScorers">
+                                <tr>
+                                    <td colspan="3">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="analytics-card">
+                    <h3><i class="fas fa-bowling-ball"></i> Top Wicket Takers</h3>
+
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Player</th>
+                                    <th>Wickets</th>
+                                    <th>Matches</th>
+                                </tr>
+                            </thead>
+                            <tbody id="topWicketTakers">
+                                <tr>
+                                    <td colspan="3">Loading...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <section class="analytics-card">
+                <h3><i class="fas fa-hand-paper"></i> Top Fielders</h3>
+
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Player</th>
+                                <th>Catches</th>
+                                <th>Run Outs</th>
+                                <th>Stumpings</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topFielders">
+                            <tr>
+                                <td colspan="4">Loading...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script src="assets/js/analytics.js"></script>
+
+</body>
+</html>
