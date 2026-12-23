@@ -438,3 +438,88 @@
         gap: 15px;
     }
 }
+
+/* ===== ANALYTICS VISIBILITY FIX ===== */
+
+.analytics-card,
+.stat-card {
+    color: #172033 !important;
+}
+
+.analytics-card h2,
+.analytics-card h3,
+.analytics-card h4,
+.stat-card h3,
+.stat-card p {
+    color: #172033 !important;
+}
+
+.analytics-card canvas {
+    color: #172033;
+}
+
+.analytics-card table {
+    color: #263247 !important;
+}
+
+.analytics-card table th {
+    color: #475569 !important;
+    font-weight: 600;
+}
+
+.analytics-card table td {
+    color: #334155 !important;
+}
+
+.stat-card .stat-value,
+.stat-card h2 {
+    color: #172033 !important;
+    font-weight: 700;
+}
+
+#refreshAnalytics {
+    background: #1677ff;
+    color: #ffffff;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+#refreshAnalytics:hover {
+    background: #0056d6;
+}
+
+#refreshAnalytics:disabled {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+/* Analytics layout */
+.analytics-grid,
+.analytics-tables {
+    gap: 20px;
+}
+
+.analytics-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 24px;
+}
+
+/* Sidebar navigation */
+.sidebar nav a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+    margin: 4px 0;
+    text-decoration: none;
+    border-radius: 8px;
+}
+
+.sidebar nav a:hover,
+.sidebar nav a.active {
+    background: rgba(22, 119, 255, 0.12);
+}
