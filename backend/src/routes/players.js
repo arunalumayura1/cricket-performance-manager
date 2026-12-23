@@ -1,4 +1,4 @@
-
+ 
 import { Router } from 'express';
 import { pool } from '../config/db.js';
 
@@ -24,7 +24,7 @@ router.get('/', async (req, res) => {
       [`%${search}%`]
     );
 
-    res.json({
+    return res.json({
       success: true,
       count: result.rowCount,
       players: result.rows
@@ -32,7 +32,8 @@ router.get('/', async (req, res) => {
 
   } catch (error) {
     console.error('Get players error:', error.message);
-    res.status(500).json({
+
+    return res.status(500).json({
       error: 'Failed to retrieve players'
     });
   }
@@ -92,14 +93,14 @@ router.post('/', async (req, res) => {
       ]
     );
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Player created successfully',
       player: result.rows[0]
     });
 
   } catch (error) {
-    console.error('Create player error:', error.message);
+    console.error('Create player error:', error);
 
     if (error.code === '23505') {
       return res.status(409).json({
@@ -107,7 +108,7 @@ router.post('/', async (req, res) => {
       });
     }
 
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Failed to create player'
     });
   }
@@ -128,7 +129,7 @@ router.get('/:id', async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       player: result.rows[0]
     });
@@ -136,7 +137,7 @@ router.get('/:id', async (req, res) => {
   } catch (error) {
     console.error('Get player error:', error.message);
 
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Failed to retrieve player'
     });
   }
@@ -164,6 +165,7 @@ router.patch('/:id/photo', async (req, res) => {
     }
 
     const base64Content = imageData.split(',')[1];
+
     const estimatedSize = Math.floor(
       base64Content.length * 3 / 4
     );
@@ -189,16 +191,16 @@ router.patch('/:id/photo', async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Player photo updated successfully',
       player: result.rows[0]
     });
 
   } catch (error) {
-    console.error('Update player photo error:', error.message);
+    console.error('Update player photo error:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Failed to update player photo'
     });
   }
@@ -268,16 +270,22 @@ router.patch('/:id', async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Player updated successfully',
       player: result.rows[0]
     });
 
   } catch (error) {
-    console.error('Update player error:', error.message);
+    console.error('Update player error:', error);
 
-    res.status(500).json({
+    if (error.code === '23505') {
+      return res.status(409).json({
+        error: 'Player code already exists'
+      });
+    }
+
+    return res.status(500).json({
       error: 'Failed to update player'
     });
   }
@@ -286,37 +294,90 @@ router.patch('/:id', async (req, res) => {
 
 // DELETE /api/players/:id/permanent
 router.delete('/:id/permanent', async (req, res) => {
+  let client;
+
   try {
-    const result = await pool.query(
-      `DELETE FROM players
+    const playerId = req.params.id;
+
+    client = await pool.connect();
+
+    await client.query('BEGIN');
+
+    // Check and lock the player record
+    const playerResult = await client.query(
+      `SELECT id, full_name
+       FROM players
        WHERE id = $1
-       RETURNING id, full_name`,
-      [req.params.id]
+       FOR UPDATE`,
+      [playerId]
     );
 
-    if (!result.rowCount) {
+    if (!playerResult.rowCount) {
+      await client.query('ROLLBACK');
+
       return res.status(404).json({
         error: 'Player not found'
       });
     }
 
-    res.json({
+    // Remove team memberships only
+    const membershipResult = await client.query(
+      `DELETE FROM team_members
+       WHERE player_id = $1`,
+      [playerId]
+    );
+
+    // Delete player record
+    const deleteResult = await client.query(
+      `DELETE FROM players
+       WHERE id = $1
+       RETURNING id, full_name`,
+      [playerId]
+    );
+
+    if (!deleteResult.rowCount) {
+      throw new Error('Player deletion did not complete');
+    }
+
+    await client.query('COMMIT');
+
+    return res.json({
       success: true,
       message: 'Player permanently deleted',
-      player: result.rows[0]
+      player: deleteResult.rows[0],
+      removedTeamMemberships: membershipResult.rowCount
     });
 
   } catch (error) {
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Player delete rollback error:', rollbackError);
+      }
+    }
+
     console.error('Permanent player delete error:', error);
 
+    if (error.code === '23503' || error.code === '23001') {
+      return res.status(409).json({
+        error: 'Cannot permanently delete this player because other records are linked to this player.',
+        diagnostic: {
+          code: error.code,
+          constraint: error.constraint || null,
+          detail: error.detail || null
+        }
+      });
+    }
+
     return res.status(500).json({
-      error: 'Failed to permanently delete player',
-      diagnostic: {
-        code: error.code || null,
-        constraint: error.constraint || null,
-        detail: error.detail || null
-      }
+      error: 'Failed to permanently delete player'
     });
+
+  } finally {
+    if (client) {
+      client.release();
+    }
   }
 });
 
@@ -340,16 +401,16 @@ router.delete('/:id', async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       message: 'Player deactivated successfully',
       player: result.rows[0]
     });
 
   } catch (error) {
-    console.error('Deactivate player error:', error.message);
+    console.error('Deactivate player error:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       error: 'Failed to deactivate player'
     });
   }
