@@ -29,11 +29,15 @@ router.get('/', async (req, res) => {
       count: result.rowCount,
       players: result.rows
     });
+
   } catch (error) {
     console.error('Get players error:', error.message);
-    res.status(500).json({ error: 'Failed to retrieve players' });
+    res.status(500).json({
+      error: 'Failed to retrieve players'
+    });
   }
 });
+
 
 // POST /api/players
 router.post('/', async (req, res) => {
@@ -50,20 +54,29 @@ router.post('/', async (req, res) => {
     } = req.body;
 
     if (!full_name || !String(full_name).trim()) {
-      return res.status(400).json({ error: 'Player name is required' });
+      return res.status(400).json({
+        error: 'Player name is required'
+      });
     }
 
     const role = primary_role || 'ALL_ROUNDER';
 
     if (!allowedRoles.includes(role)) {
-      return res.status(400).json({ error: 'Invalid player role' });
+      return res.status(400).json({
+        error: 'Invalid player role'
+      });
     }
 
     const result = await pool.query(
       `INSERT INTO players (
-        player_code, full_name, date_of_birth,
-        batting_style, bowling_style, primary_role,
-        profile_image_url, notes
+        player_code,
+        full_name,
+        date_of_birth,
+        batting_style,
+        bowling_style,
+        primary_role,
+        profile_image_url,
+        notes
       )
       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
       RETURNING *`,
@@ -84,16 +97,22 @@ router.post('/', async (req, res) => {
       message: 'Player created successfully',
       player: result.rows[0]
     });
+
   } catch (error) {
     console.error('Create player error:', error.message);
 
     if (error.code === '23505') {
-      return res.status(409).json({ error: 'Player code already exists' });
+      return res.status(409).json({
+        error: 'Player code already exists'
+      });
     }
 
-    res.status(500).json({ error: 'Failed to create player' });
+    res.status(500).json({
+      error: 'Failed to create player'
+    });
   }
 });
+
 
 // GET /api/players/:id
 router.get('/:id', async (req, res) => {
@@ -104,27 +123,39 @@ router.get('/:id', async (req, res) => {
     );
 
     if (!result.rowCount) {
-      return res.status(404).json({ error: 'Player not found' });
+      return res.status(404).json({
+        error: 'Player not found'
+      });
     }
 
-    res.json({ success: true, player: result.rows[0] });
+    res.json({
+      success: true,
+      player: result.rows[0]
+    });
+
   } catch (error) {
     console.error('Get player error:', error.message);
-    res.status(500).json({ error: 'Failed to retrieve player' });
+
+    res.status(500).json({
+      error: 'Failed to retrieve player'
+    });
   }
 });
 
+
 // PATCH /api/players/:id/photo
-// Save player profile photo as a Base64 data URL.
 router.patch('/:id/photo', async (req, res) => {
   try {
     const { imageData } = req.body;
 
     if (typeof imageData !== 'string') {
-      return res.status(400).json({ error: 'Photo image data is required' });
+      return res.status(400).json({
+        error: 'Photo image data is required'
+      });
     }
 
-    const validImage = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i;
+    const validImage =
+      /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i;
 
     if (!validImage.test(imageData)) {
       return res.status(400).json({
@@ -132,9 +163,10 @@ router.patch('/:id/photo', async (req, res) => {
       });
     }
 
-    // Maximum decoded image size: 1 MB.
     const base64Content = imageData.split(',')[1];
-    const estimatedSize = Math.floor(base64Content.length * 3 / 4);
+    const estimatedSize = Math.floor(
+      base64Content.length * 3 / 4
+    );
 
     if (estimatedSize > 1024 * 1024) {
       return res.status(413).json({
@@ -152,7 +184,9 @@ router.patch('/:id/photo', async (req, res) => {
     );
 
     if (!result.rowCount) {
-      return res.status(404).json({ error: 'Player not found' });
+      return res.status(404).json({
+        error: 'Player not found'
+      });
     }
 
     res.json({
@@ -160,11 +194,16 @@ router.patch('/:id/photo', async (req, res) => {
       message: 'Player photo updated successfully',
       player: result.rows[0]
     });
+
   } catch (error) {
     console.error('Update player photo error:', error.message);
-    res.status(500).json({ error: 'Failed to update player photo' });
+
+    res.status(500).json({
+      error: 'Failed to update player photo'
+    });
   }
 });
+
 
 // PATCH /api/players/:id
 router.patch('/:id', async (req, res) => {
@@ -182,11 +221,15 @@ router.patch('/:id', async (req, res) => {
     } = req.body;
 
     if (primary_role && !allowedRoles.includes(primary_role)) {
-      return res.status(400).json({ error: 'Invalid player role' });
+      return res.status(400).json({
+        error: 'Invalid player role'
+      });
     }
 
     if (full_name !== undefined && !String(full_name).trim()) {
-      return res.status(400).json({ error: 'Player name cannot be empty' });
+      return res.status(400).json({
+        error: 'Player name cannot be empty'
+      });
     }
 
     const result = await pool.query(
@@ -205,7 +248,9 @@ router.patch('/:id', async (req, res) => {
        RETURNING *`,
       [
         player_code ?? null,
-        full_name === undefined ? null : String(full_name).trim(),
+        full_name === undefined
+          ? null
+          : String(full_name).trim(),
         date_of_birth ?? null,
         batting_style ?? null,
         bowling_style ?? null,
@@ -218,7 +263,9 @@ router.patch('/:id', async (req, res) => {
     );
 
     if (!result.rowCount) {
-      return res.status(404).json({ error: 'Player not found' });
+      return res.status(404).json({
+        error: 'Player not found'
+      });
     }
 
     res.json({
@@ -226,11 +273,17 @@ router.patch('/:id', async (req, res) => {
       message: 'Player updated successfully',
       player: result.rows[0]
     });
+
   } catch (error) {
     console.error('Update player error:', error.message);
-    res.status(500).json({ error: 'Failed to update player' });
+
+    res.status(500).json({
+      error: 'Failed to update player'
+    });
   }
 });
+
+
 // DELETE /api/players/:id/permanent
 router.delete('/:id/permanent', async (req, res) => {
   try {
@@ -254,38 +307,37 @@ router.delete('/:id/permanent', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Permanent player delete error:', {
-  message: error.message,
-  code: error.code,
-  detail: error.detail,
-  constraint: error.constraint
-});
+    console.error('Permanent player delete error:', error);
 
-    if (error.code === '23503') {
-      return res.status(409).json({
-        error: 'Cannot delete this player because existing performance or team records are linked to this player.'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Failed to permanently delete player'
+    return res.status(500).json({
+      error: 'Failed to permanently delete player',
+      diagnostic: {
+        code: error.code || null,
+        constraint: error.constraint || null,
+        detail: error.detail || null
+      }
     });
   }
 });
 
+
 // DELETE /api/players/:id
+// Deactivate player without deleting historical records.
 router.delete('/:id', async (req, res) => {
   try {
     const result = await pool.query(
       `UPDATE players
-       SET is_active = FALSE, updated_at = NOW()
+       SET is_active = FALSE,
+           updated_at = NOW()
        WHERE id = $1
        RETURNING id, full_name, is_active`,
       [req.params.id]
     );
 
     if (!result.rowCount) {
-      return res.status(404).json({ error: 'Player not found' });
+      return res.status(404).json({
+        error: 'Player not found'
+      });
     }
 
     res.json({
@@ -293,9 +345,13 @@ router.delete('/:id', async (req, res) => {
       message: 'Player deactivated successfully',
       player: result.rows[0]
     });
+
   } catch (error) {
     console.error('Deactivate player error:', error.message);
-    res.status(500).json({ error: 'Failed to deactivate player' });
+
+    res.status(500).json({
+      error: 'Failed to deactivate player'
+    });
   }
 });
 
