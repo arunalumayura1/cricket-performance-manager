@@ -75,7 +75,12 @@ function renderPlayers(players) {
 
   tableBody.innerHTML = players.map(player => `
     <tr>
-      <td><strong>${escapeHTML(player.full_name)}</strong></td>
+      <td>
+  <a href="player-profile.html?id=${encodeURIComponent(player.id)}"
+     style="color:#72aaff;text-decoration:none;font-weight:700;">
+    ${escapeHTML(player.full_name)}
+  </a>
+</td>
       <td>${escapeHTML(player.player_code || '—')}</td>
       <td>${escapeHTML(formatRole(player.primary_role))}</td>
       <td>${escapeHTML(player.batting_style || '—')}</td>
