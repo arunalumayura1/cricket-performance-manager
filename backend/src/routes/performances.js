@@ -31,7 +31,7 @@ function validatePerformance(data) {
   if (data.overs_bowled !== undefined) {
     const overs = String(data.overs_bowled);
 
-    // Cricket overs: 4.0, 4.1, 4.2 ... 4.5
+    // Valid cricket overs: 4, 4.0, 4.1 ... 4.5
     if (!/^\d+(\.[0-5])?$/.test(overs)) {
       return 'Invalid overs format. Use values such as 4.0 or 4.3';
     }
@@ -41,7 +41,7 @@ function validatePerformance(data) {
 }
 
 // POST /api/performances
-// Create a performance record for one player in one match
+// Create one performance record per player per match
 router.post('/', async (req, res) => {
   const {
     match_id,
@@ -95,7 +95,7 @@ router.post('/', async (req, res) => {
 
     await client.query('BEGIN');
 
-    // Check match
+    // Check match exists
     const matchResult = await client.query(
       'SELECT id FROM matches WHERE id = $1',
       [match_id]
@@ -109,7 +109,7 @@ router.post('/', async (req, res) => {
       });
     }
 
-    // Check player
+    // Check player exists
     const playerResult = await client.query(
       'SELECT id FROM players WHERE id = $1',
       [player_id]
@@ -123,7 +123,7 @@ router.post('/', async (req, res) => {
       });
     }
 
-    // Check team belongs to match
+    // Check team belongs to the match
     if (team_id) {
       const teamResult = await client.query(
         `SELECT id
@@ -141,7 +141,7 @@ router.post('/', async (req, res) => {
       }
     }
 
-    // Insert performance
+    // Insert performance record
     const result = await client.query(
       `INSERT INTO manual_performances (
         match_id,
@@ -216,8 +216,14 @@ router.post('/', async (req, res) => {
       });
     }
 
+    // TEMPORARY DIAGNOSTIC RESPONSE
     return res.status(500).json({
-      error: 'Failed to save performance'
+      error: 'Failed to save performance',
+      detail: error.message,
+      code: error.code,
+      constraint: error.constraint,
+      table: error.table,
+      column: error.column
     });
 
   } finally {
@@ -227,7 +233,7 @@ router.post('/', async (req, res) => {
 
 
 // GET /api/performances/match/:matchId
-// Get all player performances for a match
+// Get all performances for a match
 router.get('/match/:matchId', async (req, res) => {
   try {
     const result = await pool.query(
@@ -254,14 +260,9 @@ router.get('/match/:matchId', async (req, res) => {
   } catch (error) {
     console.error('Get match performances error:', error);
 
-   return res.status(500).json({
-  error: 'Failed to save performance',
-  detail: error.message,
-  code: error.code,
-  constraint: error.constraint,
-  table: error.table,
-  column: error.column
-});
+    return res.status(500).json({
+      error: 'Failed to retrieve match performances'
+    });
   }
 });
 
@@ -281,7 +282,8 @@ router.get('/player/:playerId', async (req, res) => {
        JOIN matches m ON m.id = mp.match_id
        LEFT JOIN teams t ON t.id = mp.team_id
        WHERE mp.player_id = $1
-       ORDER BY m.scheduled_at DESC NULLS LAST, mp.entered_at DESC`,
+       ORDER BY m.scheduled_at DESC NULLS LAST,
+                mp.entered_at DESC`,
       [req.params.playerId]
     );
 
@@ -345,7 +347,7 @@ router.get('/player/:playerId/stats', async (req, res) => {
 
 
 // PATCH /api/performances/:id
-// Update a performance record
+// Update an existing performance
 router.patch('/:id', async (req, res) => {
   const allowedFields = [
     'runs_scored',
