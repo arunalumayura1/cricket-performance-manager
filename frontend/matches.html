@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matches | Cricket Performance Manager</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+<div class="app-shell">
+
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">C</div>
+      <div>
+        <strong>CRICKET MANAGER</strong>
+        <small>PERFORMANCE SYSTEM</small>
+      </div>
+    </div>
+
+    <div class="nav-label">WORKSPACE</div>
+
+    <a class="nav-link" href="index.html"><span>◫</span> Overview</a>
+    <a class="nav-link" href="players.html"><span>♟</span> Players</a>
+    <a class="nav-link" href="teams.html"><span>⚑</span> Teams</a>
+    <a class="nav-link active" href="matches.html"><span>◷</span> Matches</a>
+    <a class="nav-link" href="analytics.html"><span>▥</span> Analytics</a>
+    <a class="nav-link" href="performances.html"><span>📊</span> Performances</a>
+
+    <div class="sidebar-bottom">
+      <span class="status-dot"></span>
+      SYSTEM ONLINE
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">CRICKET PERFORMANCE MANAGER / MATCHES</div>
+        <h1>Match Management</h1>
+      </div>
+      <div class="admin-chip">
+        <div class="avatar">A</div>
+        Administrator
+      </div>
+    </header>
+
+    <section class="performance-hero">
+      <div>
+        <div class="eyebrow">MATCH CENTRE</div>
+        <h2>Manage Your <span>Matches.</span></h2>
+        <p>Create matches, assign teams and manage your cricket competitions.</p>
+      </div>
+      <div class="performance-hero-icon">🏏</div>
+    </section>
+
+    <section class="performance-card">
+
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">MATCH CONFIGURATION</div>
+          <h2>Create New Match</h2>
+        </div>
+      </div>
+
+      <form id="matchForm">
+
+        <div class="match-form-grid">
+
+          <div class="performance-field">
+            <label for="matchTitle">Match Title *</label>
+            <input
+              id="matchTitle"
+              type="text"
+              placeholder="e.g. Team A vs Team B"
+              required
+            >
+          </div>
+
+          <div class="performance-field">
+            <label for="matchFormat">Match Format *</label>
+            <select id="matchFormat" required>
+              <option value="T10">T10</option>
+              <option value="T20" selected>T20</option>
+              <option value="ODI">ODI</option>
+              <option value="TEST">TEST</option>
+              <option value="CUSTOM">CUSTOM</option>
+            </select>
+          </div>
+
+          <div class="performance-field">
+            <label for="teamA">Team A *</label>
+            <select id="teamA" required>
+              <option value="">Loading teams...</option>
+            </select>
+          </div>
+
+          <div class="performance-field">
+            <label for="teamB">Team B *</label>
+            <select id="teamB" required>
+              <option value="">Loading teams...</option>
+            </select>
+          </div>
+
+          <div class="performance-field">
+            <label for="matchDate">Scheduled Date</label>
+            <input id="matchDate" type="datetime-local">
+          </div>
+
+          <div class="performance-field">
+            <label for="venue">Venue</label>
+            <input
+              id="venue"
+              type="text"
+              placeholder="Enter match venue"
+            >
+          </div>
+
+          <div class="performance-field">
+            <label for="overs">Overs Per Innings *</label>
+            <input
+              id="overs"
+              type="number"
+              min="1"
+              max="100"
+              value="20"
+              required
+            >
+          </div>
+
+        </div>
+
+        <button class="performance-btn save-performance-btn" type="submit" id="createMatchBtn">
+          + Create Match
+        </button>
+
+        <p id="matchMessage" role="status"></p>
+
+      </form>
+    </section>
+
+    <section class="performance-card">
+
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">DATABASE RECORDS</div>
+          <h2>All Matches</h2>
+        </div>
+        <button class="performance-btn" id="refreshMatchesBtn" type="button">
+          ↻ Refresh
+        </button>
+      </div>
+
+      <div id="matchesList" class="performance-records">
+        Loading matches...
+      </div>
+
+    </section>
+
+    <footer>
+      CRICKET PERFORMANCE MANAGER <span>•</span> MATCH MANAGEMENT SYSTEM
+    </footer>
+
+  </main>
+</div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/matches.js"></script>
+
+</body>
+</html>
