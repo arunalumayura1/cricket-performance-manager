@@ -293,71 +293,134 @@ function preparePlayerRatings(list) {
   }));
 }
 
-function generateBalancedTeams() {
-  if (teams.length < 2) {
-    throw new Error('You need at least two teams in the database.');
-  }
 
+function generateBalancedTeams() {
   if (performancePlayers.length < 2) {
     throw new Error('At least two active players are required.');
   }
 
   const ratedPlayers = preparePlayerRatings(performancePlayers);
 
-  // Shuffle equal-strength players to allow different combinations.
-  ratedPlayers.sort((a, b) => {
-    const difference = b.strength - a.strength;
-    return difference || Math.random() - 0.5;
-  });
+  const roles = [
+    'BATTER',
+    'BOWLER',
+    'ALL_ROUNDER',
+    'WICKET_KEEPER'
+  ];
 
-  const teamA = {
-    info: teams[0],
-    players: [],
-    strength: 0
-  };
+  // Fisher-Yates shuffle
+  function shuffle(list) {
+    const result = [...list];
 
-  const teamB = {
-    info: teams[1],
-    players: [],
-    strength: 0
-  };
-
-  const roleCount = () => ({
-    BATTER: 0,
-    BOWLER: 0,
-    ALL_ROUNDER: 0,
-    WICKET_KEEPER: 0
-  });
-
-  teamA.roles = roleCount();
-  teamB.roles = roleCount();
-
-  ratedPlayers.forEach(player => {
-    const role = String(player.primary_role || '').toUpperCase();
-
-    // Prefer the team with lower total strength.
-    let selectedTeam;
-
-    if (teamA.strength < teamB.strength) {
-      selectedTeam = teamA;
-    } else if (teamB.strength < teamA.strength) {
-      selectedTeam = teamB;
-    } else {
-      selectedTeam = teamA.players.length <= teamB.players.length
-        ? teamA
-        : teamB;
+    for (let i = result.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [result[i], result[j]] = [result[j], result[i]];
     }
 
-    selectedTeam.players.push(player);
-    selectedTeam.strength += player.strength;
+    return result;
+  }
 
-    if (selectedTeam.roles[role] !== undefined) {
-      selectedTeam.roles[role]++;
+  // Evaluate how balanced two squads are.
+  function calculateCost(teamAPlayers, teamBPlayers) {
+    const strengthA = teamAPlayers.reduce(
+      (sum, player) => sum + player.strength, 0
+    );
+
+    const strengthB = teamBPlayers.reduce(
+      (sum, player) => sum + player.strength, 0
+    );
+
+    const totalStrength = Math.max(1, strengthA + strengthB);
+
+    // Overall performance difference as a percentage.
+    const strengthDifference =
+      (Math.abs(strengthA - strengthB) / totalStrength) * 100;
+
+    // Compare player-role distribution.
+    let rolePenalty = 0;
+
+    for (const role of roles) {
+      const countA = teamAPlayers.filter(
+        player => player.primary_role === role
+      ).length;
+
+      const countB = teamBPlayers.filter(
+        player => player.primary_role === role
+      ).length;
+
+      rolePenalty += Math.abs(countA - countB) * 3;
     }
-  });
 
-  return { teamA, teamB };
+    // Compare role diversity.
+    const diversityA = roles.filter(role =>
+      teamAPlayers.some(player => player.primary_role === role)
+    ).length;
+
+    const diversityB = roles.filter(role =>
+      teamBPlayers.some(player => player.primary_role === role)
+    ).length;
+
+    const diversityPenalty =
+      Math.abs(diversityA - diversityB) * 2;
+
+    return {
+      cost: strengthDifference + rolePenalty + diversityPenalty,
+      strengthA,
+      strengthB
+    };
+  }
+
+  const teamSizeA = Math.ceil(ratedPlayers.length / 2);
+  const totalIterations = 4000;
+
+  let bestCandidates = [];
+  let bestCost = Infinity;
+
+  // Search many possible team combinations.
+  for (let iteration = 0; iteration < totalIterations; iteration++) {
+    const shuffled = shuffle(ratedPlayers);
+
+    const candidateA = shuffled.slice(0, teamSizeA);
+    const candidateB = shuffled.slice(teamSizeA);
+
+    const result = calculateCost(candidateA, candidateB);
+
+    if (result.cost < bestCost - 0.0001) {
+      bestCost = result.cost;
+      bestCandidates = [{
+        teamA: candidateA,
+        teamB: candidateB,
+        ...result
+      }];
+    } else if (Math.abs(result.cost - bestCost) < 0.0001) {
+      bestCandidates.push({
+        teamA: candidateA,
+        teamB: candidateB,
+        ...result
+      });
+    }
+  }
+
+  // Randomly select between equally balanced combinations.
+  const selected = bestCandidates[
+    Math.floor(Math.random() * bestCandidates.length)
+  ];
+
+  return {
+    teamA: {
+      info: { name: 'Team A' },
+      players: selected.teamA,
+      strength: selected.strengthA
+    },
+
+    teamB: {
+      info: { name: 'Team B' },
+      players: selected.teamB,
+      strength: selected.strengthB
+    }
+  };
 }
+
 
 function renderGeneratedTeams(result) {
   const { teamA, teamB } = result;
