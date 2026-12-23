@@ -112,6 +112,86 @@ router.post('/:teamId/players', async (req, res) => {
   }
 });
 
+// GET /api/teams/smart-generator/players
+// Get active players with their overall career performance
+router.get('/smart-generator/players', async (req, res) => {
+  try {
+    const result = await pool.query(`
+      SELECT
+        p.id,
+        p.full_name,
+        p.player_code,
+        p.primary_role,
+        p.batting_style,
+        p.bowling_style,
+
+        COUNT(mp.id)::INTEGER AS matches_played,
+
+        COALESCE(SUM(mp.runs_scored), 0)::INTEGER AS total_runs,
+        COALESCE(SUM(mp.balls_faced), 0)::INTEGER AS total_balls_faced,
+        COALESCE(SUM(mp.fours), 0)::INTEGER AS total_fours,
+        COALESCE(SUM(mp.sixes), 0)::INTEGER AS total_sixes,
+
+        COALESCE(SUM(mp.wickets_taken), 0)::INTEGER AS total_wickets,
+        COALESCE(SUM(mp.runs_conceded), 0)::INTEGER AS total_runs_conceded,
+        COALESCE(SUM(mp.overs_bowled), 0)::NUMERIC AS total_overs_bowled,
+
+        COALESCE(SUM(mp.catches), 0)::INTEGER AS total_catches,
+        COALESCE(SUM(mp.run_outs), 0)::INTEGER AS total_run_outs,
+        COALESCE(SUM(mp.stumpings), 0)::INTEGER AS total_stumpings,
+
+        CASE
+          WHEN COALESCE(SUM(mp.balls_faced), 0) > 0
+          THEN ROUND(
+            SUM(mp.runs_scored)::NUMERIC * 100 /
+            SUM(mp.balls_faced), 2
+          )
+          ELSE 0
+        END AS strike_rate,
+
+        CASE
+          WHEN COALESCE(SUM(mp.overs_bowled), 0) > 0
+          THEN ROUND(
+            SUM(mp.runs_conceded)::NUMERIC /
+            SUM(mp.overs_bowled), 2
+          )
+          ELSE 0
+        END AS bowling_economy
+
+      FROM public.players p
+
+      LEFT JOIN public.manual_performances mp
+        ON mp.player_id = p.id
+
+      WHERE p.is_active = TRUE
+
+      GROUP BY
+        p.id,
+        p.full_name,
+        p.player_code,
+        p.primary_role,
+        p.batting_style,
+        p.bowling_style
+
+      ORDER BY p.full_name ASC
+    `);
+
+    res.json({
+      success: true,
+      count: result.rowCount,
+      players: result.rows
+    });
+
+  } catch (error) {
+    console.error('Smart generator players error:', error.message);
+
+    res.status(500).json({
+      error: 'Failed to retrieve player performance data'
+    });
+  }
+});
+
+
 // DELETE /api/teams/:teamId/players/:playerId
 // Remove a player from a team
 router.delete('/:teamId/players/:playerId', async (req, res) => {
