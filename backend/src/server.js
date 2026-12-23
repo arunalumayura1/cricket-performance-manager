@@ -13,6 +13,7 @@ import healthRoutes from './routes/health.js';
 import playerRoutes from './routes/players.js';
 import analyticsRoutes from './routes/analytics.js';
 import overviewRoutes from './routes/overview.js';
+import liveSyncRoutes from './routes/live-sync.js';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -39,6 +40,7 @@ app.use('/api/teams', teamRoutes);
 app.use('/api/performances', performanceRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/overview', overviewRoutes);
+app.use('/api/live-sync', liveSyncRoutes);
 
 app.use((req, res) => {
     res.status(404).json({
