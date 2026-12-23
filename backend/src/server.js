@@ -7,6 +7,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import matchRoutes from './routes/matches.js';
 import teamRoutes from './routes/teams.js';
+import performanceRoutes from './routes/performances.js';
 
 import healthRoutes from './routes/health.js';
 import playerRoutes from './routes/players.js';
@@ -32,6 +33,7 @@ app.use('/api/health', healthRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api/players', playerRoutes);
 app.use('/api/teams', teamRoutes);
+app.use('/api/performances', performanceRoutes);
 
 app.use((req, res) => {
   res.status(404).json({ error: 'Route not found' });
