@@ -89,8 +89,11 @@ router.post('/', async (req, res) => {
   if (team_id !== undefined && team_id !== null && team_id !== '') {
     // Team is checked against the selected match below.
   }
+let client;
 
-  const client = await pool.connect();
+try {
+  client = await pool.connect();
+  await client.query('BEGIN');
 
   try {
     await client.query('BEGIN');
@@ -179,11 +182,16 @@ router.post('/', async (req, res) => {
       message: 'Performance saved successfully',
       performance: result.rows[0]
     });
-
   } catch (error) {
-    await client.query('ROLLBACK');
+    console.error('Create performance error:', error);
 
-    console.error('Create performance error:', error.message);
+    if (client) {
+      try {
+        await client.query('ROLLBACK');
+      } catch (rollbackError) {
+        console.error('Rollback error:', rollbackError);
+      }
+    }
 
     if (error.code === '23505') {
       return res.status(409).json({
@@ -202,7 +210,7 @@ router.post('/', async (req, res) => {
     });
 
   } finally {
-    client.release();
+    client?.release();
   }
 });
 
