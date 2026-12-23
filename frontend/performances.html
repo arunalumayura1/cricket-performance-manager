@@ -1,0 +1,110 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Match Performances | Cricket Performance Manager</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+
+  <header class="page-header">
+    <h1>Match Performances</h1>
+    <p>Record and manage player performances match by match.</p>
+    <nav>
+      <a href="index.html">Dashboard</a>
+      <a href="players.html">Players</a>
+      <a href="teams.html">Teams</a>
+      <a href="matches.html">Matches</a>
+      <a href="performances.html">Performances</a>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <section class="card">
+      <h2>Select Match</h2>
+      <label for="matchSelect">Match</label>
+      <select id="matchSelect">
+        <option value="">Loading matches...</option>
+      </select>
+      <button id="loadPlayersBtn" type="button">Load Match Players</button>
+    </section>
+
+    <section class="card" id="performanceSection" hidden>
+      <h2>Player Performance Entry</h2>
+      <p id="selectedMatchInfo"></p>
+
+      <label for="playerSelect">Select Player</label>
+      <select id="playerSelect">
+        <option value="">Select a player</option>
+      </select>
+
+      <div class="performance-grid">
+
+        <div>
+          <h3>Batting</h3>
+          <label for="runs">Runs</label>
+          <input id="runs" type="number" min="0" value="0">
+
+          <label for="balls">Balls Faced</label>
+          <input id="balls" type="number" min="0" value="0">
+
+          <label for="fours">Fours</label>
+          <input id="fours" type="number" min="0" value="0">
+
+          <label for="sixes">Sixes</label>
+          <input id="sixes" type="number" min="0" value="0">
+        </div>
+
+        <div>
+          <h3>Bowling</h3>
+          <label for="wickets">Wickets</label>
+          <input id="wickets" type="number" min="0" value="0">
+
+          <label for="overs">Overs Bowled</label>
+          <input id="overs" type="number" min="0" max="100" step="0.1" value="0">
+
+          <label for="conceded">Runs Conceded</label>
+          <input id="conceded" type="number" min="0" value="0">
+        </div>
+
+        <div>
+          <h3>Fielding</h3>
+          <label for="catches">Catches</label>
+          <input id="catches" type="number" min="0" value="0">
+
+          <label for="runOuts">Run Outs</label>
+          <input id="runOuts" type="number" min="0" value="0">
+
+          <label for="stumpings">Stumpings</label>
+          <input id="stumpings" type="number" min="0" value="0">
+        </div>
+
+      </div>
+
+      <label for="notes">Notes</label>
+      <textarea id="notes" rows="3" placeholder="Optional performance notes"></textarea>
+
+      <button id="savePerformanceBtn" type="button">
+        Save Performance
+      </button>
+
+      <p id="formMessage" role="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Match Performance Records</h2>
+      <div id="performanceRecords">
+        Select a match to view its performance records.
+      </div>
+    </section>
+
+  </main>
+
+  <script src="assets/js/config.js"></script>
+  <script src="assets/js/performances.js"></script>
+
+</body>
+</html>
