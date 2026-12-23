@@ -61,11 +61,13 @@ async function loadMatches() {
     });
 
     if (!data.matches.length) {
-      matchSelect.innerHTML = '<option value="">No matches available</option>';
+      matchSelect.innerHTML =
+        '<option value="">No matches available</option>';
     }
 
   } catch (error) {
-    matchSelect.innerHTML = '<option value="">Failed to load matches</option>';
+    matchSelect.innerHTML =
+      '<option value="">Failed to load matches</option>';
     console.error(error);
   }
 }
@@ -99,17 +101,21 @@ async function loadMatchPlayers() {
         }))
       );
 
-    playerSelect.innerHTML = '<option value="">Select a player</option>';
+    playerSelect.innerHTML =
+      '<option value="">Select a player</option>';
 
     matchPlayers.forEach(player => {
       const option = document.createElement('option');
       option.value = player.id;
-      option.textContent = `${player.full_name} (${player.team_name})`;
+      option.textContent =
+        `${player.full_name} (${player.team_name})`;
       playerSelect.appendChild(option);
     });
 
     selectedMatchInfo.textContent =
-      `${selectedMatch.title} — ${selectedMatch.teams.map(t => t.name).join(' vs ')}`;
+      `${selectedMatch.title} — ${
+        selectedMatch.teams.map(t => t.name).join(' vs ')
+      }`;
 
     performanceSection.hidden = false;
 
@@ -125,7 +131,7 @@ async function loadMatchPlayers() {
   }
 }
 
-// Load existing records
+// Load existing performance records
 async function loadPerformanceRecords() {
   if (!selectedMatch) return;
 
@@ -135,19 +141,32 @@ async function loadPerformanceRecords() {
     );
 
     if (!data.performances.length) {
-      performanceRecords.textContent = 'No performance records yet.';
+      performanceRecords.textContent =
+        'No performance records yet.';
       return;
     }
 
     const table = document.createElement('table');
+
     table.innerHTML = `
       <thead>
         <tr>
           <th>Player</th>
+
           <th>Runs</th>
           <th>Balls</th>
+          <th>4s</th>
+          <th>6s</th>
+
           <th>Wickets</th>
+          <th>Overs</th>
+          <th>Runs Conceded</th>
+
           <th>Catches</th>
+          <th>Run Outs</th>
+          <th>Stumpings</th>
+
+          <th>Notes</th>
           <th>Action</th>
         </tr>
       </thead>
@@ -163,13 +182,20 @@ async function loadPerformanceRecords() {
         record.full_name,
         record.runs_scored,
         record.balls_faced,
+        record.fours,
+        record.sixes,
         record.wickets_taken,
-        record.catches
+        record.overs_bowled,
+        record.runs_conceded,
+        record.catches,
+        record.run_outs,
+        record.stumpings,
+        record.notes || '-'
       ];
 
       values.forEach(value => {
         const cell = document.createElement('td');
-        cell.textContent = value;
+        cell.textContent = value ?? 0;
         row.appendChild(cell);
       });
 
@@ -197,6 +223,7 @@ async function loadPerformanceRecords() {
 
       actionCell.appendChild(deleteButton);
       row.appendChild(actionCell);
+
       tbody.appendChild(row);
     });
 
@@ -204,6 +231,7 @@ async function loadPerformanceRecords() {
 
   } catch (error) {
     performanceRecords.textContent = error.message;
+    console.error(error);
   }
 }
 
@@ -245,7 +273,9 @@ async function savePerformance() {
       body: JSON.stringify(payload)
     });
 
-    showMessage(`${player.full_name}'s performance saved successfully!`);
+    showMessage(
+      `${player.full_name}'s performance saved successfully!`
+    );
 
     resetForm();
     playerSelect.value = '';
