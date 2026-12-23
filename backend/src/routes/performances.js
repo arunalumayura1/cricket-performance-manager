@@ -126,9 +126,9 @@ router.post('/', async (req, res) => {
     // Check team belongs to the match
     if (team_id) {
       const teamResult = await client.query(
-        `SELECT id
-         FROM match_teams
-         WHERE match_id = $1 AND team_id = $2`,
+     `SELECT team_id
+ FROM match_teams
+ WHERE match_id = $1 AND team_id = $2`,
         [match_id, team_id]
       );
 
