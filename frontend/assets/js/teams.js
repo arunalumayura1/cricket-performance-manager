@@ -222,6 +222,7 @@ function number(value) {
   return Number.isFinite(result) ? result : 0;
 }
 
+
 function calculatePlayerStrength(player, maxValues) {
   const matches = number(player.matches_played);
 
@@ -248,30 +249,39 @@ function calculatePlayerStrength(player, maxValues) {
     ((catches + runOuts + stumpings) /
       maxValues.fielding) * 100;
 
-  let score = 0;
   const role = String(player.primary_role || '').toUpperCase();
 
+  let performanceScore;
+
   if (role === 'BATTER') {
-    score = battingScore;
+    performanceScore = battingScore;
   } else if (role === 'BOWLER') {
-    score = bowlingScore;
+    performanceScore = bowlingScore;
   } else if (role === 'ALL_ROUNDER') {
-    score = (battingScore * 0.5) + (bowlingScore * 0.5);
+    performanceScore = (battingScore + bowlingScore) / 2;
   } else if (role === 'WICKET_KEEPER') {
-    score = (battingScore * 0.65) + (fieldingScore * 0.35);
+    performanceScore =
+      battingScore * 0.65 + fieldingScore * 0.35;
   } else {
-    score = (battingScore + bowlingScore + fieldingScore) / 3;
+    performanceScore =
+      (battingScore + bowlingScore + fieldingScore) / 3;
   }
 
-  // Reduce confidence for players with very little match data.
-  const experienceFactor = matches === 0
-    ? 0.35
-    : Math.min(1, 0.5 + matches * 0.1);
+  // Unknown players receive a neutral provisional rating.
+  const baselineRating = 50;
+
+  // One match should not determine a player's entire rating.
+  const confidence = matches / (matches + 4);
+
+  const finalScore =
+    baselineRating * (1 - confidence) +
+    performanceScore * confidence;
 
   return Math.round(
-    Math.max(10, Math.min(100, score * experienceFactor))
+    Math.max(10, Math.min(100, finalScore))
   );
 }
+
 
 function preparePlayerRatings(list) {
   const maxValues = {
