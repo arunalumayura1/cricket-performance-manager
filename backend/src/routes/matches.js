@@ -263,4 +263,43 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+
+
+ // DELETE /api/matches/:id - Permanently delete a match
+router.delete('/:id', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `DELETE FROM matches
+       WHERE id = $1
+       RETURNING id, title`,
+      [req.params.id]
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: 'Match not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Match deleted successfully',
+      match: result.rows[0]
+    });
+
+  } catch (error) {
+    console.error('Delete match error:', error.message);
+
+    if (error.code === '23503') {
+      return res.status(409).json({
+        error: 'This match has linked records that prevent deletion. Related records must be handled first.'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to delete match'
+    });
+  }
+});
+
 export default router;
