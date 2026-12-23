@@ -1,1 +1,424 @@
 
+
+import { Router } from 'express';
+import { pool } from '../config/db.js';
+
+const router = Router();
+
+const performanceFields = [
+  'runs_scored',
+  'balls_faced',
+  'fours',
+  'sixes',
+  'wickets_taken',
+  'runs_conceded',
+  'catches',
+  'run_outs',
+  'stumpings'
+];
+
+function validatePerformance(data) {
+  for (const field of performanceFields) {
+    if (data[field] !== undefined) {
+      const value = Number(data[field]);
+
+      if (!Number.isInteger(value) || value < 0) {
+        return `${field} must be a non-negative integer`;
+      }
+    }
+  }
+
+  if (data.overs_bowled !== undefined) {
+    const overs = String(data.overs_bowled);
+
+    // Cricket overs: 4.0, 4.1, 4.2 ... 4.5
+    if (!/^\d+(\.[0-5])?$/.test(overs)) {
+      return 'Invalid overs format. Use values such as 4.0 or 4.3';
+    }
+  }
+
+  return null;
+}
+
+// POST /api/performances
+// Create a performance record for one player in one match
+router.post('/', async (req, res) => {
+  const {
+    match_id,
+    player_id,
+    team_id,
+    runs_scored = 0,
+    balls_faced = 0,
+    fours = 0,
+    sixes = 0,
+    wickets_taken = 0,
+    overs_bowled = 0,
+    runs_conceded = 0,
+    catches = 0,
+    run_outs = 0,
+    stumpings = 0,
+    notes,
+    entered_by
+  } = req.body;
+
+  if (!match_id || !player_id) {
+    return res.status(400).json({
+      error: 'Match ID and Player ID are required'
+    });
+  }
+
+  const data = {
+    runs_scored,
+    balls_faced,
+    fours,
+    sixes,
+    wickets_taken,
+    overs_bowled,
+    runs_conceded,
+    catches,
+    run_outs,
+    stumpings
+  };
+
+  const validationError = validatePerformance(data);
+
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
+  }
+
+  if (team_id !== undefined && team_id !== null && team_id !== '') {
+    // Team is checked against the selected match below.
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const matchResult = await client.query(
+      'SELECT id FROM matches WHERE id = $1',
+      [match_id]
+    );
+
+    if (!matchResult.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Match not found' });
+    }
+
+    const playerResult = await client.query(
+      'SELECT id FROM players WHERE id = $1',
+      [player_id]
+    );
+
+    if (!playerResult.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Player not found' });
+    }
+
+    if (team_id) {
+      const teamResult = await client.query(
+        `SELECT id
+         FROM match_teams
+         WHERE match_id = $1 AND team_id = $2`,
+        [match_id, team_id]
+      );
+
+      if (!teamResult.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'Selected team does not belong to this match'
+        });
+      }
+    }
+
+    const result = await client.query(
+      `INSERT INTO manual_performances (
+        match_id,
+        player_id,
+        team_id,
+        runs_scored,
+        balls_faced,
+        fours,
+        sixes,
+        wickets_taken,
+        overs_bowled,
+        runs_conceded,
+        catches,
+        run_outs,
+        stumpings,
+        notes,
+        entered_by
+      )
+      VALUES (
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15
+      )
+      RETURNING *`,
+      [
+        match_id,
+        player_id,
+        team_id || null,
+        runs_scored,
+        balls_faced,
+        fours,
+        sixes,
+        wickets_taken,
+        overs_bowled,
+        runs_conceded,
+        catches,
+        run_outs,
+        stumpings,
+        notes || null,
+        entered_by || null
+      ]
+    );
+
+    await client.query('COMMIT');
+
+    res.status(201).json({
+      success: true,
+      message: 'Performance saved successfully',
+      performance: result.rows[0]
+    });
+
+  } catch (error) {
+    await client.query('ROLLBACK');
+
+    console.error('Create performance error:', error.message);
+
+    if (error.code === '23505') {
+      return res.status(409).json({
+        error: 'Performance for this player in this match already exists'
+      });
+    }
+
+    if (error.code === '22P02') {
+      return res.status(400).json({
+        error: 'Invalid ID format'
+      });
+    }
+
+    res.status(500).json({
+      error: 'Failed to save performance'
+    });
+
+  } finally {
+    client.release();
+  }
+});
+
+
+// GET /api/performances/match/:matchId
+// Get all player performances for a match
+router.get('/match/:matchId', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+        mp.*,
+        p.full_name,
+        p.player_code,
+        p.primary_role,
+        t.name AS team_name
+       FROM manual_performances mp
+       JOIN players p ON p.id = mp.player_id
+       LEFT JOIN teams t ON t.id = mp.team_id
+       WHERE mp.match_id = $1
+       ORDER BY p.full_name`,
+      [req.params.matchId]
+    );
+
+    res.json({
+      success: true,
+      count: result.rowCount,
+      performances: result.rows
+    });
+
+  } catch (error) {
+    console.error('Get match performances error:', error.message);
+    res.status(500).json({
+      error: 'Failed to retrieve match performances'
+    });
+  }
+});
+
+
+// GET /api/performances/player/:playerId
+// Get player's complete match history
+router.get('/player/:playerId', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+        mp.*,
+        m.title AS match_title,
+        m.match_format,
+        m.scheduled_at,
+        t.name AS team_name
+       FROM manual_performances mp
+       JOIN matches m ON m.id = mp.match_id
+       LEFT JOIN teams t ON t.id = mp.team_id
+       WHERE mp.player_id = $1
+       ORDER BY m.scheduled_at DESC NULLS LAST, mp.entered_at DESC`,
+      [req.params.playerId]
+    );
+
+    res.json({
+      success: true,
+      count: result.rowCount,
+      performances: result.rows
+    });
+
+  } catch (error) {
+    console.error('Get player performances error:', error.message);
+    res.status(500).json({
+      error: 'Failed to retrieve player performances'
+    });
+  }
+});
+
+
+// GET /api/performances/player/:playerId/stats
+// Calculate career statistics
+router.get('/player/:playerId/stats', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+        COUNT(*)::INTEGER AS matches_played,
+        COALESCE(SUM(runs_scored), 0)::INTEGER AS total_runs,
+        COALESCE(SUM(balls_faced), 0)::INTEGER AS total_balls_faced,
+        COALESCE(SUM(fours), 0)::INTEGER AS total_fours,
+        COALESCE(SUM(sixes), 0)::INTEGER AS total_sixes,
+        COALESCE(SUM(wickets_taken), 0)::INTEGER AS total_wickets,
+        COALESCE(SUM(runs_conceded), 0)::INTEGER AS total_runs_conceded,
+        COALESCE(SUM(catches), 0)::INTEGER AS total_catches,
+        COALESCE(SUM(run_outs), 0)::INTEGER AS total_run_outs,
+        COALESCE(SUM(stumpings), 0)::INTEGER AS total_stumpings,
+        CASE
+          WHEN SUM(balls_faced) > 0
+          THEN ROUND(
+            SUM(runs_scored)::NUMERIC * 100 / SUM(balls_faced), 2
+          )
+          ELSE 0
+        END AS strike_rate
+       FROM manual_performances
+       WHERE player_id = $1`,
+      [req.params.playerId]
+    );
+
+    res.json({
+      success: true,
+      stats: result.rows[0]
+    });
+
+  } catch (error) {
+    console.error('Get career stats error:', error.message);
+    res.status(500).json({
+      error: 'Failed to calculate career statistics'
+    });
+  }
+});
+
+
+// PATCH /api/performances/:id
+// Update a performance record
+router.patch('/:id', async (req, res) => {
+  const allowedFields = [
+    'runs_scored',
+    'balls_faced',
+    'fours',
+    'sixes',
+    'wickets_taken',
+    'overs_bowled',
+    'runs_conceded',
+    'catches',
+    'run_outs',
+    'stumpings',
+    'notes'
+  ];
+
+  const updates = {};
+  for (const field of allowedFields) {
+    if (req.body[field] !== undefined) {
+      updates[field] = req.body[field];
+    }
+  }
+
+  if (Object.keys(updates).length === 0) {
+    return res.status(400).json({
+      error: 'No valid fields provided for update'
+    });
+  }
+
+  const validationError = validatePerformance(updates);
+
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
+  }
+
+  try {
+    const fields = Object.keys(updates);
+    const values = fields.map(field => updates[field]);
+
+    const setClause = fields
+      .map((field, index) => `${field} = $${index + 1}`)
+      .join(', ');
+
+    values.push(req.params.id);
+
+    const result = await pool.query(
+      `UPDATE manual_performances
+       SET ${setClause}
+       WHERE id = $${values.length}
+       RETURNING *`,
+      values
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: 'Performance not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Performance updated successfully',
+      performance: result.rows[0]
+    });
+
+  } catch (error) {
+    console.error('Update performance error:', error.message);
+    res.status(500).json({
+      error: 'Failed to update performance'
+    });
+  }
+});
+
+
+// DELETE /api/performances/:id
+router.delete('/:id', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `DELETE FROM manual_performances
+       WHERE id = $1
+       RETURNING id`,
+      [req.params.id]
+    );
+
+    if (!result.rowCount) {
+      return res.status(404).json({
+        error: 'Performance not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Performance deleted successfully'
+    });
+
+  } catch (error) {
+    console.error('Delete performance error:', error.message);
+    res.status(500).json({
+      error: 'Failed to delete performance'
+    });
+  }
+});
+
+export default router;
