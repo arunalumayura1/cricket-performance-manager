@@ -35,7 +35,6 @@ function showMatchMessage(message, isError = false) {
 async function loadTeams() {
   try {
     const data = await apiRequest('/teams');
-
     const teams = data.teams || [];
 
     [teamASelect, teamBSelect].forEach(select => {
@@ -59,7 +58,6 @@ async function loadTeams() {
   } catch (error) {
     teamASelect.innerHTML = '<option value="">Failed to load teams</option>';
     teamBSelect.innerHTML = '<option value="">Failed to load teams</option>';
-
     showMatchMessage(error.message, true);
   }
 }
@@ -93,6 +91,7 @@ async function loadMatches() {
           <th>Date</th>
           <th>Venue</th>
           <th>Status</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody></tbody>
@@ -116,7 +115,8 @@ async function loadMatches() {
       });
 
       const formatCell = document.createElement('td');
-      formatCell.textContent = `${match.match_format} (${match.overs_per_innings} overs)`;
+      formatCell.textContent =
+        `${match.match_format} (${match.overs_per_innings} overs)`;
 
       const dateCell = document.createElement('td');
       dateCell.textContent = match.scheduled_at
@@ -132,13 +132,60 @@ async function loadMatches() {
       status.textContent = match.status;
       statusCell.appendChild(status);
 
+      // Delete action
+      const actionsCell = document.createElement('td');
+
+      const deleteButton = document.createElement('button');
+      deleteButton.type = 'button';
+      deleteButton.className = 'secondary-btn';
+      deleteButton.textContent = 'Delete';
+
+      deleteButton.style.borderColor = '#713b48';
+      deleteButton.style.color = '#ff8585';
+      deleteButton.style.fontWeight = '700';
+
+      deleteButton.addEventListener('click', async () => {
+        const confirmed = confirm(
+          `Are you sure you want to permanently delete "${match.title}"?\n\nThis action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        deleteButton.disabled = true;
+        deleteButton.textContent = 'Deleting...';
+
+        try {
+          const result = await apiRequest(
+            `/matches/${encodeURIComponent(match.id)}`,
+            {
+              method: 'DELETE'
+            }
+          );
+
+          showMatchMessage(
+            result.message || 'Match deleted successfully!'
+          );
+
+          await loadMatches();
+
+        } catch (error) {
+          showMatchMessage(error.message, true);
+
+          deleteButton.disabled = false;
+          deleteButton.textContent = 'Delete';
+        }
+      });
+
+      actionsCell.appendChild(deleteButton);
+
       [
         titleCell,
         teamsCell,
         formatCell,
         dateCell,
         venueCell,
-        statusCell
+        statusCell,
+        actionsCell
       ].forEach(cell => row.appendChild(cell));
 
       tbody.appendChild(row);
