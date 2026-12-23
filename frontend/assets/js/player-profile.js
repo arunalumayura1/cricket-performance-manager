@@ -170,3 +170,150 @@ async function init() {
 }
 
 init();
+
+// ======================================
+// PLAYER PROFILE PHOTO UPLOAD SYSTEM
+// ======================================
+
+const photoInput = document.getElementById('photoInput');
+const changePhotoBtn = document.getElementById('changePhotoBtn');
+const savePhotoBtn = document.getElementById('savePhotoBtn');
+const cancelPhotoBtn = document.getElementById('cancelPhotoBtn');
+const playerPhoto = document.getElementById('playerPhoto');
+const photoStatus = document.getElementById('photoStatus');
+
+let selectedPhotoData = null;
+let originalPhotoSrc = '';
+
+function openPhotoPicker() {
+  photoInput.click();
+}
+
+playerPhoto.addEventListener('click', openPhotoPicker);
+changePhotoBtn.addEventListener('click', openPhotoPicker);
+
+photoInput.addEventListener('change', event => {
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  const allowedTypes = [
+    'image/jpeg',
+    'image/png',
+    'image/webp'
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    photoStatus.textContent = 'Please select JPG, PNG or WEBP.';
+    photoStatus.style.color = '#ff8585';
+    photoInput.value = '';
+    return;
+  }
+
+  if (file.size > 1024 * 1024) {
+    photoStatus.textContent = 'Image must be smaller than 1 MB.';
+    photoStatus.style.color = '#ff8585';
+    photoInput.value = '';
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    selectedPhotoData = reader.result;
+    playerPhoto.src = selectedPhotoData;
+
+    savePhotoBtn.hidden = false;
+    cancelPhotoBtn.hidden = false;
+    changePhotoBtn.hidden = true;
+
+    photoStatus.textContent = 'Preview ready. Click Save Photo.';
+    photoStatus.style.color = '#72e0bb';
+  };
+
+  reader.onerror = () => {
+    photoStatus.textContent = 'Could not read selected image.';
+    photoStatus.style.color = '#ff8585';
+  };
+
+  reader.readAsDataURL(file);
+});
+
+cancelPhotoBtn.addEventListener('click', () => {
+  selectedPhotoData = null;
+  photoInput.value = '';
+
+  if (originalPhotoSrc) {
+    playerPhoto.src = originalPhotoSrc;
+  }
+
+  savePhotoBtn.hidden = true;
+  cancelPhotoBtn.hidden = true;
+  changePhotoBtn.hidden = false;
+
+  photoStatus.textContent = '';
+});
+
+savePhotoBtn.addEventListener('click', async () => {
+  if (!selectedPhotoData || !playerId) {
+    photoStatus.textContent = 'Please select a photo first.';
+    return;
+  }
+
+  savePhotoBtn.disabled = true;
+  savePhotoBtn.textContent = 'Saving...';
+
+  try {
+    const response = await fetch(
+      `${API_BASE}/players/${encodeURIComponent(playerId)}/photo`,
+      {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          imageData: selectedPhotoData
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || 'Photo upload failed');
+    }
+
+    originalPhotoSrc = data.player.profile_image_url;
+    playerPhoto.src = originalPhotoSrc;
+
+    selectedPhotoData = null;
+    photoInput.value = '';
+
+    savePhotoBtn.hidden = true;
+    cancelPhotoBtn.hidden = true;
+    changePhotoBtn.hidden = false;
+
+    photoStatus.textContent = 'Profile photo updated successfully!';
+    photoStatus.style.color = '#72e0bb';
+
+  } catch (error) {
+    photoStatus.textContent = error.message;
+    photoStatus.style.color = '#ff8585';
+  } finally {
+    savePhotoBtn.disabled = false;
+    savePhotoBtn.textContent = 'Save Photo';
+  }
+});
+
+// Keep the original image for Cancel functionality.
+const originalPhotoObserver = new MutationObserver(() => {
+  if (!selectedPhotoData && playerPhoto.src) {
+    originalPhotoSrc = playerPhoto.src;
+  }
+});
+
+originalPhotoObserver.observe(playerPhoto, {
+  attributes: true,
+  attributeFilter: ['src']
+});
+
