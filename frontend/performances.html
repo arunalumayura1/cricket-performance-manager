@@ -9,43 +9,100 @@
 </head>
 <body>
 
-  <header class="page-header">
-    <h1>Match Performances</h1>
-    <p>Record and manage player performances match by match.</p>
-    <nav>
-      <a href="index.html">Dashboard</a>
-      <a href="players.html">Players</a>
-      <a href="teams.html">Teams</a>
-      <a href="matches.html">Matches</a>
-      <a href="performances.html">Performances</a>
-    </nav>
-  </header>
+<div class="app-shell">
 
-  <main class="container">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">C</div>
+      <div>
+        <strong>CRICKET MANAGER</strong>
+        <small>PERFORMANCE SYSTEM</small>
+      </div>
+    </div>
 
-    <section class="card">
-      <h2>Select Match</h2>
-      <label for="matchSelect">Match</label>
-      <select id="matchSelect">
-        <option value="">Loading matches...</option>
-      </select>
-      <button id="loadPlayersBtn" type="button">Load Match Players</button>
+    <div class="nav-label">MAIN MENU</div>
+
+    <a class="nav-link" href="index.html"><span>▦</span> Dashboard</a>
+    <a class="nav-link" href="players.html"><span>♟</span> Players</a>
+    <a class="nav-link" href="teams.html"><span>◈</span> Teams</a>
+    <a class="nav-link" href="matches.html"><span>🏏</span> Matches</a>
+    <a class="nav-link active" href="performances.html"><span>📊</span> Performances</a>
+
+    <div class="sidebar-bottom">
+      <span class="status-dot"></span>
+      SYSTEM ONLINE
+    </div>
+  </aside>
+
+  <main class="main-content">
+
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">CRICKET PERFORMANCE MANAGER / RECORDS</div>
+        <h1>Match Performances</h1>
+      </div>
+      <div class="admin-chip">
+        <div class="avatar">A</div>
+        Administrator
+      </div>
+    </header>
+
+    <section class="performance-hero">
+      <div>
+        <div class="eyebrow">PLAYER STATISTICS</div>
+        <h2>Track Every <span>Performance.</span></h2>
+        <p>Record, manage and analyse player performances match by match.</p>
+      </div>
+      <div class="performance-hero-icon">🏏</div>
     </section>
 
-    <section class="card" id="performanceSection" hidden>
-      <h2>Player Performance Entry</h2>
-      <p id="selectedMatchInfo"></p>
+    <section class="performance-card">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">MATCH SELECTION</div>
+          <h2>Select Match</h2>
+        </div>
+      </div>
 
-      <label for="playerSelect">Select Player</label>
-      <select id="playerSelect">
-        <option value="">Select a player</option>
-      </select>
+      <div class="performance-select-row">
+        <div class="performance-field">
+          <label for="matchSelect">Choose a match</label>
+          <select id="matchSelect">
+            <option value="">Loading matches...</option>
+          </select>
+        </div>
+        <button class="performance-btn" id="loadPlayersBtn" type="button">
+          Load Match Players →
+        </button>
+      </div>
+    </section>
+
+    <section class="performance-card" id="performanceSection" hidden>
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">PERFORMANCE INPUT</div>
+          <h2>Player Performance Entry</h2>
+        </div>
+      </div>
+
+      <p class="performance-match-info" id="selectedMatchInfo"></p>
+
+      <div class="performance-field player-select-field">
+        <label for="playerSelect">Select Player</label>
+        <select id="playerSelect">
+          <option value="">Select a player</option>
+        </select>
+      </div>
 
       <div class="performance-grid">
 
-        <div>
-          <h3>Batting</h3>
-          <label for="runs">Runs</label>
+        <div class="performance-stat-card">
+          <div class="performance-stat-heading">
+            <span>🏏</span>
+            <h3>Batting</h3>
+          </div>
+
+          <label for="runs">Runs Scored</label>
           <input id="runs" type="number" min="0" value="0">
 
           <label for="balls">Balls Faced</label>
@@ -58,9 +115,13 @@
           <input id="sixes" type="number" min="0" value="0">
         </div>
 
-        <div>
-          <h3>Bowling</h3>
-          <label for="wickets">Wickets</label>
+        <div class="performance-stat-card">
+          <div class="performance-stat-heading">
+            <span>🎯</span>
+            <h3>Bowling</h3>
+          </div>
+
+          <label for="wickets">Wickets Taken</label>
           <input id="wickets" type="number" min="0" value="0">
 
           <label for="overs">Overs Bowled</label>
@@ -70,8 +131,12 @@
           <input id="conceded" type="number" min="0" value="0">
         </div>
 
-        <div>
-          <h3>Fielding</h3>
+        <div class="performance-stat-card">
+          <div class="performance-stat-heading">
+            <span>🧤</span>
+            <h3>Fielding</h3>
+          </div>
+
           <label for="catches">Catches</label>
           <input id="catches" type="number" min="0" value="0">
 
@@ -84,27 +149,40 @@
 
       </div>
 
-      <label for="notes">Notes</label>
-      <textarea id="notes" rows="3" placeholder="Optional performance notes"></textarea>
+      <div class="performance-notes">
+        <label for="notes">Performance Notes</label>
+        <textarea id="notes" rows="3" placeholder="Add optional performance notes..."></textarea>
+      </div>
 
-      <button id="savePerformanceBtn" type="button">
-        Save Performance
+      <button class="performance-btn save-performance-btn" id="savePerformanceBtn" type="button">
+        Save Performance →
       </button>
 
       <p id="formMessage" role="status"></p>
     </section>
 
-    <section class="card">
-      <h2>Match Performance Records</h2>
-      <div id="performanceRecords">
+    <section class="performance-card">
+      <div class="section-heading">
+        <div>
+          <div class="eyebrow">MATCH DATA</div>
+          <h2>Performance Records</h2>
+        </div>
+      </div>
+
+      <div id="performanceRecords" class="performance-records">
         Select a match to view its performance records.
       </div>
     </section>
 
-  </main>
+    <footer>
+      CRICKET PERFORMANCE MANAGER <span>•</span> PERFORMANCE TRACKING SYSTEM
+    </footer>
 
-  <script src="assets/js/config.js"></script>
-  <script src="assets/js/performances.js"></script>
+  </main>
+</div>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/performances.js"></script>
 
 </body>
 </html>
