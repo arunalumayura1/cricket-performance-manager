@@ -31,7 +31,6 @@ function validatePerformance(data) {
   if (data.overs_bowled !== undefined) {
     const overs = String(data.overs_bowled);
 
-    // Valid cricket overs: 4, 4.0, 4.1 ... 4.5
     if (!/^\d+(\.[0-5])?$/.test(overs)) {
       return 'Invalid overs format. Use values such as 4.0 or 4.3';
     }
@@ -41,7 +40,6 @@ function validatePerformance(data) {
 }
 
 // POST /api/performances
-// Create one performance record per player per match
 router.post('/', async (req, res) => {
   const {
     match_id,
@@ -93,11 +91,21 @@ router.post('/', async (req, res) => {
   try {
     client = await pool.connect();
 
+    // Diagnostic: identify the actual database used by this request
+    const dbCheck = await client.query(`
+      SELECT
+        current_database() AS database_name,
+        current_schema() AS schema_name,
+        current_setting('search_path') AS search_path
+    `);
+
+    console.log('PERFORMANCE DB CHECK:', dbCheck.rows[0]);
+
     await client.query('BEGIN');
 
     // Check match exists
     const matchResult = await client.query(
-      'SELECT id FROM matches WHERE id = $1',
+      'SELECT id FROM public.matches WHERE id = $1',
       [match_id]
     );
 
@@ -111,7 +119,7 @@ router.post('/', async (req, res) => {
 
     // Check player exists
     const playerResult = await client.query(
-      'SELECT id FROM players WHERE id = $1',
+      'SELECT id FROM public.players WHERE id = $1',
       [player_id]
     );
 
@@ -126,9 +134,9 @@ router.post('/', async (req, res) => {
     // Check team belongs to the match
     if (team_id) {
       const teamResult = await client.query(
-     `SELECT team_id
- FROM match_teams
- WHERE match_id = $1 AND team_id = $2`,
+        `SELECT team_id
+         FROM public.match_teams
+         WHERE match_id = $1 AND team_id = $2`,
         [match_id, team_id]
       );
 
@@ -143,7 +151,7 @@ router.post('/', async (req, res) => {
 
     // Insert performance record
     const result = await client.query(
-      `INSERT INTO manual_performances (
+      `INSERT INTO public.manual_performances (
         match_id,
         player_id,
         team_id,
@@ -216,7 +224,7 @@ router.post('/', async (req, res) => {
       });
     }
 
-    // TEMPORARY DIAGNOSTIC RESPONSE
+    // Temporary diagnostic response
     return res.status(500).json({
       error: 'Failed to save performance',
       detail: error.message,
@@ -231,9 +239,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-
 // GET /api/performances/match/:matchId
-// Get all performances for a match
 router.get('/match/:matchId', async (req, res) => {
   try {
     const result = await pool.query(
@@ -243,9 +249,9 @@ router.get('/match/:matchId', async (req, res) => {
         p.player_code,
         p.primary_role,
         t.name AS team_name
-       FROM manual_performances mp
-       JOIN players p ON p.id = mp.player_id
-       LEFT JOIN teams t ON t.id = mp.team_id
+       FROM public.manual_performances mp
+       JOIN public.players p ON p.id = mp.player_id
+       LEFT JOIN public.teams t ON t.id = mp.team_id
        WHERE mp.match_id = $1
        ORDER BY p.full_name`,
       [req.params.matchId]
@@ -261,14 +267,14 @@ router.get('/match/:matchId', async (req, res) => {
     console.error('Get match performances error:', error);
 
     return res.status(500).json({
-      error: 'Failed to retrieve match performances'
+      error: 'Failed to retrieve match performances',
+      detail: error.message,
+      code: error.code
     });
   }
 });
 
-
 // GET /api/performances/player/:playerId
-// Get player's complete match history
 router.get('/player/:playerId', async (req, res) => {
   try {
     const result = await pool.query(
@@ -278,9 +284,9 @@ router.get('/player/:playerId', async (req, res) => {
         m.match_format,
         m.scheduled_at,
         t.name AS team_name
-       FROM manual_performances mp
-       JOIN matches m ON m.id = mp.match_id
-       LEFT JOIN teams t ON t.id = mp.team_id
+       FROM public.manual_performances mp
+       JOIN public.matches m ON m.id = mp.match_id
+       LEFT JOIN public.teams t ON t.id = mp.team_id
        WHERE mp.player_id = $1
        ORDER BY m.scheduled_at DESC NULLS LAST,
                 mp.entered_at DESC`,
@@ -297,14 +303,14 @@ router.get('/player/:playerId', async (req, res) => {
     console.error('Get player performances error:', error);
 
     return res.status(500).json({
-      error: 'Failed to retrieve player performances'
+      error: 'Failed to retrieve player performances',
+      detail: error.message,
+      code: error.code
     });
   }
 });
 
-
 // GET /api/performances/player/:playerId/stats
-// Calculate career statistics
 router.get('/player/:playerId/stats', async (req, res) => {
   try {
     const result = await pool.query(
@@ -320,13 +326,13 @@ router.get('/player/:playerId/stats', async (req, res) => {
         COALESCE(SUM(run_outs), 0)::INTEGER AS total_run_outs,
         COALESCE(SUM(stumpings), 0)::INTEGER AS total_stumpings,
         CASE
-          WHEN SUM(balls_faced) > 0
+          WHEN COALESCE(SUM(balls_faced), 0) > 0
           THEN ROUND(
             SUM(runs_scored)::NUMERIC * 100 / SUM(balls_faced), 2
           )
           ELSE 0
         END AS strike_rate
-       FROM manual_performances
+       FROM public.manual_performances
        WHERE player_id = $1`,
       [req.params.playerId]
     );
@@ -340,14 +346,14 @@ router.get('/player/:playerId/stats', async (req, res) => {
     console.error('Get career stats error:', error);
 
     return res.status(500).json({
-      error: 'Failed to calculate career statistics'
+      error: 'Failed to calculate career statistics',
+      detail: error.message,
+      code: error.code
     });
   }
 });
 
-
 // PATCH /api/performances/:id
-// Update an existing performance
 router.patch('/:id', async (req, res) => {
   const allowedFields = [
     'runs_scored',
@@ -396,7 +402,7 @@ router.patch('/:id', async (req, res) => {
     values.push(req.params.id);
 
     const result = await pool.query(
-      `UPDATE manual_performances
+      `UPDATE public.manual_performances
        SET ${setClause}
        WHERE id = $${values.length}
        RETURNING *`,
@@ -419,17 +425,18 @@ router.patch('/:id', async (req, res) => {
     console.error('Update performance error:', error);
 
     return res.status(500).json({
-      error: 'Failed to update performance'
+      error: 'Failed to update performance',
+      detail: error.message,
+      code: error.code
     });
   }
 });
-
 
 // DELETE /api/performances/:id
 router.delete('/:id', async (req, res) => {
   try {
     const result = await pool.query(
-      `DELETE FROM manual_performances
+      `DELETE FROM public.manual_performances
        WHERE id = $1
        RETURNING id`,
       [req.params.id]
@@ -450,7 +457,9 @@ router.delete('/:id', async (req, res) => {
     console.error('Delete performance error:', error);
 
     return res.status(500).json({
-      error: 'Failed to delete performance'
+      error: 'Failed to delete performance',
+      detail: error.message,
+      code: error.code
     });
   }
 });
