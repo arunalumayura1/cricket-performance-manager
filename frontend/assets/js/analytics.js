@@ -7,310 +7,68 @@ let boundaryChart = null;
 document.addEventListener("DOMContentLoaded", () => {
     loadAnalytics();
 
-    document.getElementById("refreshAnalytics")
+    document
+        .getElementById("refreshAnalytics")
         ?.addEventListener("click", loadAnalytics);
 });
 
-async function fetchAnalytics(endpoint) {
-    const response = await fetch(`${API_BASE}${endpoint}`);
-
-    if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
-    }
-
-    return response.json();
-}
-
 async function loadAnalytics() {
-    const refreshButton = document.getElementById("refreshAnalytics");
+    const button = document.getElementById("refreshAnalytics");
 
     try {
-        if (refreshButton) {
-            refreshButton.disabled = true;
-            refreshButton.innerHTML =
-                '<i class="fas fa-spinner fa-spin"></i> Loading...';
+        if (button) {
+            button.disabled = true;
+            button.textContent = "Loading...";
         }
 
-        const [players, matches, performances] = await Promise.all([
-            fetchAnalytics("/players"),
-            fetchAnalytics("/matches"),
-            fetchAnalytics("/performances")
-        ]);
+        const response = await fetch(`${API_BASE}/analytics`);
 
-        const playerList = Array.isArray(players)
-            ? players
-            : players.data || players.players || [];
+        if (!response.ok) {
+            throw new Error(`API Error: ${response.status}`);
+        }
 
-        const matchList = Array.isArray(matches)
-            ? matches
-            : matches.data || matches.matches || [];
+        const result = await response.json();
 
-        const performanceList = Array.isArray(performances)
-            ? performances
-            : performances.data || performances.performances || [];
+        if (!result.success) {
+            throw new Error(result.error || "Analytics loading failed");
+        }
 
-        renderOverview(playerList, matchList, performanceList);
-        renderTopRunScorers(performanceList);
-        renderTopWicketTakers(performanceList);
-        renderTopFielders(performanceList);
-        renderCharts(performanceList);
+        const overview = result.overview || {};
+
+        setText("totalPlayers", overview.total_players ?? 0);
+        setText("totalMatches", overview.total_matches ?? 0);
+        setText("totalRuns", overview.total_runs ?? 0);
+        setText("totalWickets", overview.total_wickets ?? 0);
+
+        renderTopRunScorers(result.topRunScorers || []);
+        renderTopWicketTakers(result.topWicketTakers || []);
+        renderTopFielders(result.topFielders || []);
+
+        renderCharts(overview);
 
     } catch (error) {
-        console.error("Analytics loading error:", error);
-
-        showMessage(
-            "Analytics data could not be loaded. Please check the API connection."
-        );
+        console.error("Analytics Error:", error);
+        showError(error.message);
 
     } finally {
-        if (refreshButton) {
-            refreshButton.disabled = false;
-            refreshButton.innerHTML =
+        if (button) {
+            button.disabled = false;
+            button.innerHTML =
                 '<i class="fas fa-sync-alt"></i> Refresh Data';
         }
     }
 }
 
-function getNumber(value) {
-    const number = Number(value);
-    return Number.isFinite(number) ? number : 0;
-}
-
-function getPlayerName(performance) {
-    return performance.player_name ||
-        performance.full_name ||
-        performance.player?.full_name ||
-        "Unknown Player";
-}
-
-function getMatchesCount(performance) {
-    return getNumber(performance.matches_played);
-}
-
-function renderOverview(players, matches, performances) {
-    const totalRuns = performances.reduce(
-        (sum, p) => sum + getNumber(p.runs_scored), 0
-    );
-
-    const totalWickets = performances.reduce(
-        (sum, p) => sum + getNumber(p.wickets_taken), 0
-    );
-
-    setText("totalPlayers", players.length);
-    setText("totalMatches", matches.length);
-    setText("totalRuns", totalRuns);
-    setText("totalWickets", totalWickets);
-}
-
 function setText(id, value) {
     const element = document.getElementById(id);
-    if (element) element.textContent = value;
-}
 
-function renderTopRunScorers(performances) {
-    const totals = {};
-
-    performances.forEach(p => {
-        const name = getPlayerName(p);
-
-        if (!totals[name]) {
-            totals[name] = {
-                name,
-                runs: 0,
-                matches: 0
-            };
-        }
-
-        totals[name].runs += getNumber(p.runs_scored);
-        totals[name].matches += getMatchesCount(p);
-    });
-
-    const sorted = Object.values(totals)
-        .sort((a, b) => b.runs - a.runs)
-        .slice(0, 5);
-
-    renderTable(
-        "topRunScorers",
-        sorted,
-        item => `
-            <tr>
-                <td>${escapeHTML(item.name)}</td>
-                <td>${item.runs}</td>
-                <td>${item.matches}</td>
-            </tr>
-        `,
-        3
-    );
-}
-
-function renderTopWicketTakers(performances) {
-    const totals = {};
-
-    performances.forEach(p => {
-        const name = getPlayerName(p);
-
-        if (!totals[name]) {
-            totals[name] = {
-                name,
-                wickets: 0,
-                matches: 0
-            };
-        }
-
-        totals[name].wickets += getNumber(p.wickets_taken);
-        totals[name].matches += getMatchesCount(p);
-    });
-
-    const sorted = Object.values(totals)
-        .sort((a, b) => b.wickets - a.wickets)
-        .slice(0, 5);
-
-    renderTable(
-        "topWicketTakers",
-        sorted,
-        item => `
-            <tr>
-                <td>${escapeHTML(item.name)}</td>
-                <td>${item.wickets}</td>
-                <td>${item.matches}</td>
-            </tr>
-        `,
-        3
-    );
-}
-
-function renderTopFielders(performances) {
-    const totals = {};
-
-    performances.forEach(p => {
-        const name = getPlayerName(p);
-
-        if (!totals[name]) {
-            totals[name] = {
-                name,
-                catches: 0,
-                runOuts: 0,
-                stumpings: 0
-            };
-        }
-
-        totals[name].catches += getNumber(p.catches);
-        totals[name].runOuts += getNumber(p.run_outs);
-        totals[name].stumpings += getNumber(p.stumpings);
-    });
-
-    const sorted = Object.values(totals)
-        .sort((a, b) =>
-            (b.catches + b.runOuts + b.stumpings) -
-            (a.catches + a.runOuts + a.stumpings)
-        )
-        .slice(0, 5);
-
-    renderTable(
-        "topFielders",
-        sorted,
-        item => `
-            <tr>
-                <td>${escapeHTML(item.name)}</td>
-                <td>${item.catches}</td>
-                <td>${item.runOuts}</td>
-                <td>${item.stumpings}</td>
-            </tr>
-        `,
-        4
-    );
-}
-
-function renderTable(id, items, template, columns) {
-    const tbody = document.getElementById(id);
-    if (!tbody) return;
-
-    if (!items.length) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="${columns}">No data available</td>
-            </tr>
-        `;
-        return;
-    }
-
-    tbody.innerHTML = items.map(template).join("");
-}
-
-function renderCharts(performances) {
-    const totalRuns = performances.reduce(
-        (sum, p) => sum + getNumber(p.runs_scored), 0
-    );
-
-    const totalWickets = performances.reduce(
-        (sum, p) => sum + getNumber(p.wickets_taken), 0
-    );
-
-    const totalFours = performances.reduce(
-        (sum, p) => sum + getNumber(p.fours), 0
-    );
-
-    const totalSixes = performances.reduce(
-        (sum, p) => sum + getNumber(p.sixes), 0
-    );
-
-    const performanceCanvas =
-        document.getElementById("performanceChart");
-
-    if (performanceCanvas) {
-        performanceChart?.destroy();
-
-        performanceChart = new Chart(performanceCanvas, {
-            type: "bar",
-            data: {
-                labels: ["Runs", "Wickets"],
-                datasets: [{
-                    label: "Total Performance",
-                    data: [totalRuns, totalWickets],
-                    backgroundColor: ["#3988ff", "#21b98b"],
-                    borderRadius: 8
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: true,
-                plugins: {
-                    legend: { display: false }
-                }
-            }
-        });
-    }
-
-    const boundaryCanvas =
-        document.getElementById("boundaryChart");
-
-    if (boundaryCanvas) {
-        boundaryChart?.destroy();
-
-        boundaryChart = new Chart(boundaryCanvas, {
-            type: "doughnut",
-            data: {
-                labels: ["Fours", "Sixes"],
-                datasets: [{
-                    data: [totalFours, totalSixes],
-                    backgroundColor: ["#3988ff", "#f5a623"],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {
-                        position: "bottom"
-                    }
-                }
-            }
-        });
+    if (element) {
+        element.textContent = value;
     }
 }
 
 function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
+    return String(value ?? "").replace(/[&<>"']/g, char => ({
         "&": "&amp;",
         "<": "&lt;",
         ">": "&gt;",
@@ -319,16 +77,157 @@ function escapeHTML(value) {
     })[char]);
 }
 
-function showMessage(message) {
-    console.error(message);
+function renderTopRunScorers(players) {
+    const tbody = document.getElementById("topRunScorers");
+    if (!tbody) return;
 
-    const container = document.querySelector(".main-content");
-
-    if (container && !document.getElementById("analyticsError")) {
-        const alert = document.createElement("div");
-        alert.id = "analyticsError";
-        alert.className = "alert alert-danger";
-        alert.textContent = message;
-        container.prepend(alert);
+    if (!players.length) {
+        tbody.innerHTML =
+            '<tr><td colspan="3">No batting data available</td></tr>';
+        return;
     }
+
+    tbody.innerHTML = players.map((player, index) => `
+        <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHTML(player.player_name)}</td>
+            <td>${player.runs ?? 0}</td>
+        </tr>
+    `).join("");
+}
+
+function renderTopWicketTakers(players) {
+    const tbody = document.getElementById("topWicketTakers");
+    if (!tbody) return;
+
+    if (!players.length) {
+        tbody.innerHTML =
+            '<tr><td colspan="3">No bowling data available</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = players.map((player, index) => `
+        <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHTML(player.player_name)}</td>
+            <td>${player.wickets ?? 0}</td>
+        </tr>
+    `).join("");
+}
+
+function renderTopFielders(players) {
+    const tbody = document.getElementById("topFielders");
+    if (!tbody) return;
+
+    if (!players.length) {
+        tbody.innerHTML =
+            '<tr><td colspan="5">No fielding data available</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = players.map((player, index) => `
+        <tr>
+            <td>${index + 1}</td>
+            <td>${escapeHTML(player.player_name)}</td>
+            <td>${player.catches ?? 0}</td>
+            <td>${player.run_outs ?? 0}</td>
+            <td>${player.stumpings ?? 0}</td>
+        </tr>
+    `).join("");
+}
+
+function renderCharts(overview) {
+    if (typeof Chart === "undefined") {
+        console.error("Chart.js is not loaded.");
+        return;
+    }
+
+    const performanceCanvas =
+        document.getElementById("performanceChart");
+
+    const boundaryCanvas =
+        document.getElementById("boundaryChart");
+
+    if (performanceChart) {
+        performanceChart.destroy();
+        performanceChart = null;
+    }
+
+    if (boundaryChart) {
+        boundaryChart.destroy();
+        boundaryChart = null;
+    }
+
+    if (performanceCanvas) {
+        performanceChart = new Chart(performanceCanvas, {
+            type: "bar",
+            data: {
+                labels: ["Runs", "Wickets"],
+                datasets: [{
+                    label: "Total Performance",
+                    data: [
+                        overview.total_runs ?? 0,
+                        overview.total_wickets ?? 0
+                    ],
+                    backgroundColor: ["#1677ff", "#00b8ff"],
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    if (boundaryCanvas) {
+        boundaryChart = new Chart(boundaryCanvas, {
+            type: "doughnut",
+            data: {
+                labels: ["Fours", "Sixes"],
+                datasets: [{
+                    data: [
+                        overview.total_fours ?? 0,
+                        overview.total_sixes ?? 0
+                    ],
+                    backgroundColor: ["#1677ff", "#00b8ff"],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+    }
+}
+
+function showError(message) {
+    let errorElement = document.getElementById("analyticsError");
+
+    if (!errorElement) {
+        errorElement = document.createElement("div");
+        errorElement.id = "analyticsError";
+        errorElement.style.cssText =
+            "padding:14px;margin:15px 0;border:1px solid #dc3545;" +
+            "border-radius:10px;color:#dc3545;";
+
+        const container = document.querySelector("main") ||
+                          document.querySelector(".main-content") ||
+                          document.body;
+
+        container.prepend(errorElement);
+    }
+
+    errorElement.textContent = `Analytics Error: ${message}`;
 }
