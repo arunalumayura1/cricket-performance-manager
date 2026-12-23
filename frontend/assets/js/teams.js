@@ -1,5 +1,5 @@
 
-const API_BASE = '/api';
+const API_BASE = window.APP_CONFIG.API_BASE_URL;
 
 const teamsGrid = document.getElementById('teamsGrid');
 const teamStatus = document.getElementById('teamStatus');
