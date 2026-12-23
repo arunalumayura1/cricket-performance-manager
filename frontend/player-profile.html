@@ -163,6 +163,38 @@
 .photo-upload-wrapper button {
   font-size: 12px;
 }
+    
+.photo-upload-wrapper button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  padding: 11px 22px;
+  border: 1px solid rgba(85, 150, 255, 0.35);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #347fff, #1760db);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgba(52, 127, 255, 0.22);
+  transition: all 0.25s ease;
+}
+
+.photo-upload-wrapper button:hover {
+  transform: translateY(-2px);
+  background: linear-gradient(135deg, #4b91ff, #2872ed);
+  box-shadow: 0 8px 24px rgba(52, 127, 255, 0.35);
+}
+
+.photo-upload-wrapper button:active {
+  transform: scale(0.97);
+}
+
+.photo-upload-wrapper button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
   </style>
 </head>
 
