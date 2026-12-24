@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS players (
   profile_image_url TEXT,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   notes TEXT,
+  external_source TEXT,
+  external_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -24,6 +26,8 @@ CREATE TABLE IF NOT EXISTS teams (
   short_name TEXT,
   description TEXT,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  external_source TEXT,
+  external_id TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -51,7 +55,9 @@ CREATE TABLE IF NOT EXISTS matches (
   status TEXT NOT NULL DEFAULT 'SCHEDULED'
     CHECK (status IN ('SCHEDULED','IN_PROGRESS','COMPLETED','ABANDONED')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  external_source TEXT,
+  external_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS match_teams (
@@ -138,7 +144,7 @@ CREATE TABLE IF NOT EXISTS manual_performances (
   fours INTEGER NOT NULL DEFAULT 0 CHECK (fours >= 0),
   sixes INTEGER NOT NULL DEFAULT 0 CHECK (sixes >= 0),
   wickets_taken INTEGER NOT NULL DEFAULT 0 CHECK (wickets_taken >= 0),
-  overs_bowled NUMERIC(5,1) NOT NULL DEFAULT 0 CHECK (overs_bowled >= 0),
+  overs_bowled NUMERIC(6,2) NOT NULL DEFAULT 0 CHECK (overs_bowled >= 0),
   runs_conceded INTEGER NOT NULL DEFAULT 0 CHECK (runs_conceded >= 0),
   catches INTEGER NOT NULL DEFAULT 0 CHECK (catches >= 0),
   run_outs INTEGER NOT NULL DEFAULT 0 CHECK (run_outs >= 0),
@@ -177,3 +183,7 @@ CREATE INDEX IF NOT EXISTS idx_matches_scheduled_at ON matches (scheduled_at DES
 CREATE INDEX IF NOT EXISTS idx_deliveries_innings_sequence ON deliveries (innings_id, sequence_number);
 CREATE INDEX IF NOT EXISTS idx_manual_performances_player ON manual_performances (player_id, match_id);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_players_external_identity ON players (external_source, external_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_teams_external_identity ON teams (external_source, external_id) ;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_matches_external_identity ON matches (external_source, external_id) ;
