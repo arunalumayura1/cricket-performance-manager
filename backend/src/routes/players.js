@@ -179,75 +179,84 @@ router.patch('/:id', async (req, res) => {
 
 
 // DELETE /api/players/:id/permanent
+// Permanently removes the player and all database records that depend on them.
+// WARNING: deliveries involving this player and their dependent scoring details are deleted.
+// This operation is atomic: any failure rolls back all deletions.
 router.delete('/:id/permanent', async (req, res) => {
   let client;
 
   try {
     const playerId = req.params.id;
-
     client = await pool.connect();
-
     await client.query('BEGIN');
 
-    // Check and lock the player record
     const playerResult = await client.query(
-      `SELECT id, full_name
-       FROM players
-       WHERE id = $1
-       FOR UPDATE`,
+      `SELECT id, full_name FROM players WHERE id = $1 FOR UPDATE`,
       [playerId]
     );
 
     if (!playerResult.rowCount) {
       await client.query('ROLLBACK');
-
-      return res.status(404).json({
-        error: 'Player not found'
-      });
+      return res.status(404).json({ success: false, error: 'Player not found' });
     }
 
-    // Remove team memberships only
+    // Deleting a delivery also removes its extras and attached wicket rows.
+    const deliveryResult = await client.query(
+      `DELETE FROM deliveries
+       WHERE striker_id = $1 OR non_striker_id = $1 OR bowler_id = $1`,
+      [playerId]
+    );
+
+    // Remove wicket events on remaining deliveries where this player is involved.
+    const wicketResult = await client.query(
+      `DELETE FROM wickets WHERE player_out_id = $1 OR fielder_id = $1`,
+      [playerId]
+    );
+
+    const squadResult = await client.query(
+      'DELETE FROM match_squads WHERE player_id = $1',
+      [playerId]
+    );
+    const performanceResult = await client.query(
+      'DELETE FROM manual_performances WHERE player_id = $1',
+      [playerId]
+    );
     const membershipResult = await client.query(
-      `DELETE FROM team_members
-       WHERE player_id = $1`,
+      'DELETE FROM team_members WHERE player_id = $1',
       [playerId]
     );
 
-    // Delete player record
     const deleteResult = await client.query(
-      `DELETE FROM players
-       WHERE id = $1
-       RETURNING id, full_name`,
+      'DELETE FROM players WHERE id = $1 RETURNING id, full_name',
       [playerId]
     );
 
-    if (!deleteResult.rowCount) {
-      throw new Error('Player deletion did not complete');
-    }
+    if (!deleteResult.rowCount) throw new Error('Player deletion did not complete');
 
     await client.query('COMMIT');
-
     return res.json({
       success: true,
-      message: 'Player permanently deleted',
+      message: 'Player permanently deleted. Linked match records involving this player were also removed.',
       player: deleteResult.rows[0],
-      removedTeamMemberships: membershipResult.rowCount
+      removedRecords: {
+        deliveries: deliveryResult.rowCount,
+        wicketEvents: wicketResult.rowCount,
+        matchSquads: squadResult.rowCount,
+        manualPerformances: performanceResult.rowCount,
+        teamMemberships: membershipResult.rowCount
+      }
     });
-
   } catch (error) {
     if (client) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
-        console.error('Player delete rollback error:', rollbackError);
-      }
+      try { await client.query('ROLLBACK'); }
+      catch (rollbackError) { console.error('Player delete rollback error:', rollbackError); }
     }
 
     console.error('Permanent player delete error:', error);
-
     if (error.code === '23503' || error.code === '23001') {
       return res.status(409).json({
-        error: 'Cannot permanently delete this player because other records are linked to this player.',
+        success: false,
+        error: 'The player is still referenced by another database record not covered by the permanent-delete cleanup.',
         diagnostic: {
           code: error.code,
           constraint: error.constraint || null,
@@ -255,15 +264,9 @@ router.delete('/:id/permanent', async (req, res) => {
         }
       });
     }
-
-    return res.status(500).json({
-      error: 'Failed to permanently delete player'
-    });
-
+    return res.status(500).json({ success: false, error: 'Failed to permanently delete player' });
   } finally {
-    if (client) {
-      client.release();
-    }
+    if (client) client.release();
   }
 });
 
