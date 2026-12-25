@@ -46,3 +46,32 @@ The browser must never connect directly to Neon. Database credentials belong onl
 
 ## Initial milestone
 This starter establishes the project structure, API health/database checks, and the first database schema. Player, match, scoring, analytics and team-selection features will be added in subsequent milestones.
+
+
+## Cricket Score Bug automatic integration
+
+The backend can poll the Cricket Score Bug live feed and import match snapshots
+into the Player Management database. It runs from the long-lived Express backend
+process (not from the static browser frontend).
+
+1. Apply `database/migrations/002_cricket_score_bug_integration.sql` to the
+   existing Neon database. For a fresh database, use the updated
+   `database/schema.sql`.
+2. Set `SCORE_BUG_API_BASE_URL`, `SCORE_BUG_API_USERNAME=Admin`, and
+   `SCORE_BUG_API_PASSWORD` in the backend host's private environment settings.
+   Do not put the password in frontend JavaScript, source control, URLs, or logs.
+3. Keep `SCORE_BUG_AUTO_SYNC=true`. The worker checks `/api/live` every 5 seconds
+   by default; `SCORE_BUG_POLL_INTERVAL_MS` can be increased if needed.
+4. Deploy/restart the backend service. Check `GET /api/live-sync/status`.
+   `POST /api/live-sync/sync` triggers a manual import, and
+   `GET /api/live-sync/source` checks the upstream feed without importing it.
+
+The integration upserts source teams, player profiles, match metadata, match
+squads, and per-match player batting/bowling/fielding figures. It uses the
+source match/player/team IDs as stable external identities so repeated polling
+updates the same records rather than duplicating them. Existing manually entered
+performance rows are not overwritten by the automatic importer.
+
+The worker requires a continuously running Node.js process. If the backend is
+deployed on a serverless-only host, use a persistent worker service or a
+scheduled job instead of relying on `setInterval`.
