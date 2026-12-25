@@ -311,45 +311,47 @@ router.get('/player/:playerId', async (req, res) => {
 });
 
 // GET /api/performances/player/:playerId/stats
+// Career values use manual profile overrides when set; otherwise aggregate match records.
 router.get('/player/:playerId/stats', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT
-        COUNT(*)::INTEGER AS matches_played,
-        COALESCE(SUM(runs_scored), 0)::INTEGER AS total_runs,
-        COALESCE(SUM(balls_faced), 0)::INTEGER AS total_balls_faced,
-        COALESCE(SUM(fours), 0)::INTEGER AS total_fours,
-        COALESCE(SUM(sixes), 0)::INTEGER AS total_sixes,
-        COALESCE(SUM(wickets_taken), 0)::INTEGER AS total_wickets,
-        COALESCE(SUM(runs_conceded), 0)::INTEGER AS total_runs_conceded,
-        COALESCE(SUM(catches), 0)::INTEGER AS total_catches,
-        COALESCE(SUM(run_outs), 0)::INTEGER AS total_run_outs,
-        COALESCE(SUM(stumpings), 0)::INTEGER AS total_stumpings,
-        CASE
-          WHEN COALESCE(SUM(balls_faced), 0) > 0
-          THEN ROUND(
-            SUM(runs_scored)::NUMERIC * 100 / SUM(balls_faced), 2
-          )
-          ELSE 0
-        END AS strike_rate
-       FROM public.manual_performances
-       WHERE player_id = $1`,
+        COALESCE(p.career_matches_played, a.matches_played)::INTEGER AS matches_played,
+        COALESCE(p.career_total_runs, a.total_runs)::INTEGER AS total_runs,
+        COALESCE(p.career_total_balls_faced, a.total_balls_faced)::INTEGER AS total_balls_faced,
+        COALESCE(p.career_total_fours, a.total_fours)::INTEGER AS total_fours,
+        COALESCE(p.career_total_sixes, a.total_sixes)::INTEGER AS total_sixes,
+        COALESCE(p.career_total_wickets, a.total_wickets)::INTEGER AS total_wickets,
+        COALESCE(p.career_total_runs_conceded, a.total_runs_conceded)::INTEGER AS total_runs_conceded,
+        COALESCE(p.career_total_catches, a.total_catches)::INTEGER AS total_catches,
+        COALESCE(p.career_total_run_outs, a.total_run_outs)::INTEGER AS total_run_outs,
+        COALESCE(p.career_total_stumpings, a.total_stumpings)::INTEGER AS total_stumpings,
+        COALESCE(p.career_strike_rate, a.strike_rate)::NUMERIC AS strike_rate
+       FROM players p
+       CROSS JOIN LATERAL (
+         SELECT
+           COUNT(*)::INTEGER AS matches_played,
+           COALESCE(SUM(runs_scored), 0)::INTEGER AS total_runs,
+           COALESCE(SUM(balls_faced), 0)::INTEGER AS total_balls_faced,
+           COALESCE(SUM(fours), 0)::INTEGER AS total_fours,
+           COALESCE(SUM(sixes), 0)::INTEGER AS total_sixes,
+           COALESCE(SUM(wickets_taken), 0)::INTEGER AS total_wickets,
+           COALESCE(SUM(runs_conceded), 0)::INTEGER AS total_runs_conceded,
+           COALESCE(SUM(catches), 0)::INTEGER AS total_catches,
+           COALESCE(SUM(run_outs), 0)::INTEGER AS total_run_outs,
+           COALESCE(SUM(stumpings), 0)::INTEGER AS total_stumpings,
+           CASE WHEN COALESCE(SUM(balls_faced),0)>0
+             THEN ROUND(SUM(runs_scored)::NUMERIC*100/SUM(balls_faced),2) ELSE 0 END AS strike_rate
+         FROM manual_performances WHERE player_id = p.id
+       ) a
+       WHERE p.id = $1`,
       [req.params.playerId]
     );
-
-    return res.json({
-      success: true,
-      stats: result.rows[0]
-    });
-
+    if (!result.rowCount) return res.status(404).json({error:'Player not found'});
+    return res.json({success:true,stats:result.rows[0]});
   } catch (error) {
     console.error('Get career stats error:', error);
-
-    return res.status(500).json({
-      error: 'Failed to calculate career statistics',
-      detail: error.message,
-      code: error.code
-    });
+    return res.status(500).json({error:'Failed to calculate career statistics'});
   }
 });
 
