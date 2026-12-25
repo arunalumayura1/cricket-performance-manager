@@ -147,7 +147,7 @@ router.get('/:id', async (req, res) => {
 // PATCH /api/players/:id — update only fields supplied by the editor.
 router.patch('/:id', async (req, res) => {
   try {
-    const allowed = ['player_code','full_name','date_of_birth','batting_style','bowling_style','primary_role','profile_image_url','notes','is_active','country','batting_hand','bowling_arm','bowling_type','bowling_action','jersey_number'];
+    const allowed = ['player_code','full_name','date_of_birth','batting_style','bowling_style','primary_role','profile_image_url','notes','is_active','country','batting_hand','bowling_arm','bowling_type','bowling_action','jersey_number','career_matches_played','career_total_runs','career_total_balls_faced','career_strike_rate','career_total_fours','career_total_sixes','career_total_wickets','career_total_runs_conceded','career_total_catches','career_total_run_outs','career_total_stumpings'];
     const updates = [], values = [];
     for (const key of allowed) {
       if (!Object.prototype.hasOwnProperty.call(req.body, key)) continue;
@@ -156,6 +156,12 @@ router.patch('/:id', async (req, res) => {
       if (key === 'primary_role' && value && !allowedRoles.includes(value)) return res.status(400).json({error:'Invalid player role'});
       if (key === 'is_active' && typeof value !== 'boolean') return res.status(400).json({error:'is_active must be true or false'});
       if (key === 'full_name') value = String(value).trim();
+      if (key.startsWith('career_') && value !== null) {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric) || numeric < 0) return res.status(400).json({error:key+' must be a non-negative number'});
+        if (key !== 'career_strike_rate' && !Number.isInteger(numeric)) return res.status(400).json({error:key+' must be a whole number'});
+        value = numeric;
+      }
       values.push(value); updates.push(key + ' = $' + values.length);
     }
     if (!updates.length) return res.status(400).json({error:'No editable fields supplied'});
