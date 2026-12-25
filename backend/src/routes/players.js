@@ -144,150 +144,30 @@ router.get('/:id', async (req, res) => {
 });
 
 
-// PATCH /api/players/:id/photo
-router.patch('/:id/photo', async (req, res) => {
-  try {
-    const { imageData } = req.body;
-
-    if (typeof imageData !== 'string') {
-      return res.status(400).json({
-        error: 'Photo image data is required'
-      });
-    }
-
-    const validImage =
-      /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/i;
-
-    if (!validImage.test(imageData)) {
-      return res.status(400).json({
-        error: 'Only JPG, PNG and WEBP images are allowed'
-      });
-    }
-
-    const base64Content = imageData.split(',')[1];
-
-    const estimatedSize = Math.floor(
-      base64Content.length * 3 / 4
-    );
-
-    if (estimatedSize > 1024 * 1024) {
-      return res.status(413).json({
-        error: 'Photo must be smaller than 1 MB'
-      });
-    }
-
-    const result = await pool.query(
-      `UPDATE players
-       SET profile_image_url = $1,
-           updated_at = NOW()
-       WHERE id = $2
-       RETURNING id, full_name, profile_image_url`,
-      [imageData, req.params.id]
-    );
-
-    if (!result.rowCount) {
-      return res.status(404).json({
-        error: 'Player not found'
-      });
-    }
-
-    return res.json({
-      success: true,
-      message: 'Player photo updated successfully',
-      player: result.rows[0]
-    });
-
-  } catch (error) {
-    console.error('Update player photo error:', error);
-
-    return res.status(500).json({
-      error: 'Failed to update player photo'
-    });
-  }
-});
-
-
-// PATCH /api/players/:id
+// PATCH /api/players/:id — update only fields supplied by the editor.
 router.patch('/:id', async (req, res) => {
   try {
-    const {
-      player_code,
-      full_name,
-      date_of_birth,
-      batting_style,
-      bowling_style,
-      primary_role,
-      profile_image_url,
-      notes,
-      is_active
-    } = req.body;
-
-    if (primary_role && !allowedRoles.includes(primary_role)) {
-      return res.status(400).json({
-        error: 'Invalid player role'
-      });
+    const allowed = ['player_code','full_name','date_of_birth','batting_style','bowling_style','primary_role','profile_image_url','notes','is_active','country','batting_hand','bowling_arm','bowling_type','bowling_action','jersey_number'];
+    const updates = [], values = [];
+    for (const key of allowed) {
+      if (!Object.prototype.hasOwnProperty.call(req.body, key)) continue;
+      let value = req.body[key] === '' ? null : req.body[key];
+      if (key === 'full_name' && !String(value ?? '').trim()) return res.status(400).json({error:'Player name cannot be empty'});
+      if (key === 'primary_role' && value && !allowedRoles.includes(value)) return res.status(400).json({error:'Invalid player role'});
+      if (key === 'is_active' && typeof value !== 'boolean') return res.status(400).json({error:'is_active must be true or false'});
+      if (key === 'full_name') value = String(value).trim();
+      values.push(value); updates.push(key + ' = $' + values.length);
     }
-
-    if (full_name !== undefined && !String(full_name).trim()) {
-      return res.status(400).json({
-        error: 'Player name cannot be empty'
-      });
-    }
-
-    const result = await pool.query(
-      `UPDATE players SET
-        player_code = COALESCE($1, player_code),
-        full_name = COALESCE($2, full_name),
-        date_of_birth = $3,
-        batting_style = $4,
-        bowling_style = $5,
-        primary_role = COALESCE($6, primary_role),
-        profile_image_url = $7,
-        notes = $8,
-        is_active = COALESCE($9, is_active),
-        updated_at = NOW()
-       WHERE id = $10
-       RETURNING *`,
-      [
-        player_code ?? null,
-        full_name === undefined
-          ? null
-          : String(full_name).trim(),
-        date_of_birth ?? null,
-        batting_style ?? null,
-        bowling_style ?? null,
-        primary_role ?? null,
-        profile_image_url ?? null,
-        notes ?? null,
-        typeof is_active === 'boolean' ? is_active : null,
-        req.params.id
-      ]
-    );
-
-    if (!result.rowCount) {
-      return res.status(404).json({
-        error: 'Player not found'
-      });
-    }
-
-    return res.json({
-      success: true,
-      message: 'Player updated successfully',
-      player: result.rows[0]
-    });
-
+    if (!updates.length) return res.status(400).json({error:'No editable fields supplied'});
+    updates.push('updated_at = NOW()'); values.push(req.params.id);
+    const result = await pool.query('UPDATE players SET '+updates.join(', ')+' WHERE id = $'+values.length+' RETURNING *', values);
+    if (!result.rowCount) return res.status(404).json({error:'Player not found'});
+    return res.json({success:true,message:'Player updated successfully',player:result.rows[0]});
   } catch (error) {
     console.error('Update player error:', error);
-
-    if (error.code === '23505') {
-      return res.status(409).json({
-        error: 'Player code already exists'
-      });
-    }
-
-    return res.status(500).json({
-      error: 'Failed to update player'
-    });
+    if (error.code === '23505') return res.status(409).json({error:'Player code already exists'});
+    if (error.code === '22P02' || error.code === '22007') return res.status(400).json({error:'One or more fields have an invalid value'});
+    return res.status(500).json({error:'Failed to update player'});
   }
 });
 
