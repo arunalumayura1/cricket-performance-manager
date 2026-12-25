@@ -9,6 +9,12 @@ CREATE TABLE IF NOT EXISTS players (
   date_of_birth DATE,
   batting_style TEXT,
   bowling_style TEXT,
+  country TEXT,
+  batting_hand TEXT,
+  bowling_arm TEXT,
+  bowling_type TEXT,
+  bowling_action TEXT,
+  jersey_number INTEGER,
   primary_role TEXT NOT NULL DEFAULT 'ALL_ROUNDER'
     CHECK (primary_role IN ('BATTER','BOWLER','ALL_ROUNDER','WICKET_KEEPER')),
   profile_image_url TEXT,
